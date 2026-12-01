@@ -54,7 +54,7 @@
 
   /* ---------- stage ---------- */
   #stage{flex:1 1 auto; position:relative; min-height:0; background:#fff; touch-action:none;}
-  #svg{display:block; width:100%; height:100%; touch-action:none; -webkit-user-select:none; user-select:none;}
+  #svg{display:block; width:100%; height:100%; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;}
   #zoombtns{position:absolute; right:8px; bottom:8px; display:flex; flex-direction:column; gap:6px;}
   #zoombtns button{
     width:38px; height:38px; border-radius:11px; background:rgba(255,255,255,.94);
@@ -702,7 +702,7 @@ function tunnelSvg(o){
     left.push({x:p.x + nx*half, y:p.y + ny*half});
     right.push({x:p.x - nx*half, y:p.y - ny*half});
   }
-  var poly = left.concat(right.reverse()).map(function(pp){ return ptStr(pp.x, pp.y); }).join(' ');
+  var poly = left.concat(right.slice().reverse()).map(function(pp){ return ptStr(pp.x, pp.y); }).join(' ');
   var s = '<polygon points="'+poly+'" fill="'+C.tunnel+'" stroke="'+C.tunnelEdge+'" stroke-width="0.085" stroke-linejoin="round"/>';
   [0, pts.length-1].forEach(function(idx){
     var a = left[idx], b = right[idx];

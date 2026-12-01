@@ -742,9 +742,15 @@ function cardOffset(o){
   var d = dirOf(ang);
   var n1 = { x:d.y, y:-d.x }, n2 = { x:-d.y, y:d.x };
   var a = anchor(o), e = ext(o);
-  var dist = e.hy + 0.85;
+  var dist = e.hy + 0.95;
   var p1 = { x:a.x + n1.x*dist, y:a.y + n1.y*dist };
   var p2 = { x:a.x + n2.x*dist, y:a.y + n2.y*dist };
+  var m = 0.75;
+  var in1 = (p1.x > m && p1.x < S.ring.w-m && p1.y > m && p1.y < S.ring.h-m);
+  var in2 = (p2.x > m && p2.x < S.ring.w-m && p2.y > m && p2.y < S.ring.h-m);
+  /* リンク内に収まる側を優先。両方同じなら中心から遠い側（コースの外側）へ */
+  if(in1 && !in2) return { x:n1.x*dist, y:n1.y*dist };
+  if(in2 && !in1) return { x:n2.x*dist, y:n2.y*dist };
   var d1 = Math.hypot(p1.x-c.x, p1.y-c.y), d2 = Math.hypot(p2.x-c.x, p2.y-c.y);
   var n = (d1 > d2) ? n1 : n2;
   return { x:n.x*dist, y:n.y*dist };

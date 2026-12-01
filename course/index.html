@@ -44,13 +44,74 @@
   .htitle{flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.25;}
   .htitle b{font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; letter-spacing:.01em;}
   .htitle span{font-size:11px; opacity:.75;}
-  .chips2{display:flex; gap:6px; margin-top:7px; overflow-x:auto; scrollbar-width:none;}
+  .chips2{display:flex; align-items:center; gap:6px; margin-top:7px; overflow-x:auto; scrollbar-width:none;}
   .chips2::-webkit-scrollbar{display:none;}
   .chip{
     flex:none; font-size:11.5px; padding:3px 9px; border-radius:999px;
     background:rgba(255,255,255,.16); white-space:nowrap; display:flex; align-items:center; gap:4px;
   }
   .chip b{font-size:13px; font-variant-numeric:tabular-nums;}
+
+  /* リンクサイズ（最初の画面で目に入る・タップで編集） */
+  .ringchip{
+    flex:none; height:38px; padding:0 11px; border-radius:12px;
+    background:#fff; color:#0B4B5C; display:flex; align-items:center; gap:5px;
+    box-shadow:0 1px 7px rgba(3,32,40,.3); border:1px solid rgba(255,255,255,.75);
+    font-size:11px; font-weight:700; white-space:nowrap;
+  }
+  .ringchip:active{background:#DCEDF3;}
+  .ringchip .lb{letter-spacing:.05em; color:#5C8291;}
+  .ringchip b{font-size:16px; font-weight:800; letter-spacing:.01em; font-variant-numeric:tabular-nums;}
+  .ringchip .u{font-size:12px; font-weight:700; margin-left:-2px;}
+  .ringchip .pen{font-size:11px; color:#7FA6B3; margin-left:1px;}
+
+  /* ---------- リンクサイズ ポップオーバー ---------- */
+  #ringPop{
+    position:fixed; inset:0; z-index:70; background:rgba(8,32,40,.22);
+    display:flex; align-items:flex-start; justify-content:center;
+    padding:96px 8px 8px;
+  }
+  .ringcard{
+    width:100%; max-width:440px; background:#fff; border-radius:16px;
+    box-shadow:0 12px 36px rgba(8,32,40,.32); padding:11px 13px 9px;
+    animation:up .18s ease-out;
+  }
+  .ringcard .rh{display:flex; align-items:center; gap:8px; margin-bottom:9px;}
+  .ringcard .rh b{font-size:14px; color:#0F3E4C; flex:1;}
+  .ringcard .rh b em{font-style:normal; font-size:11.5px; color:#7A96A3; font-weight:600; margin-left:6px;}
+  .ringcard .rh .x{
+    width:34px; height:34px; border-radius:9px; background:#EEF2F6; color:#47606E;
+    font-size:14px; display:flex; align-items:center; justify-content:center; flex:none;
+  }
+  .ringcard .rh .x:active{background:#E1E8EE;}
+  .rrow{display:flex; align-items:center; gap:7px; margin-bottom:7px;}
+  .rrow .rl{font-size:13px; color:#475569; width:32px; flex:none; font-weight:600;}
+  .rstep{
+    width:46px; height:46px; border-radius:12px; flex:none;
+    background:#EEF4F7; border:1px solid #DDE7ED; color:#173F4C; font-size:20px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .rstep:active{background:#D6E8F0;}
+  .rrow input{
+    flex:1; min-width:0; height:46px; border:1px solid #D8E1E8; border-radius:12px;
+    padding:0 8px; background:#FBFDFE; font-size:18px; font-weight:700; color:#0F3E4C;
+    text-align:center; font-variant-numeric:tabular-nums;
+    -webkit-appearance:none; appearance:none; -moz-appearance:textfield;
+  }
+  .rrow input::-webkit-outer-spin-button,.rrow input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0;}
+  .rrow .ru{font-size:13px; color:#64748B; width:15px; flex:none;}
+  .rpresets{display:flex; gap:6px; margin:8px 0 7px;}
+  .rpre{
+    flex:1; min-height:48px; padding:6px 4px; border-radius:12px;
+    background:#F1F5F9; border:1.5px solid #DDE5EC; color:#20404C;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    line-height:1.2; font-size:13.5px; font-weight:800; font-variant-numeric:tabular-nums;
+  }
+  .rpre small{font-size:10.5px; font-weight:700; color:#71899A; margin-top:3px;}
+  .rpre.on{background:#E4F2F6; border-color:#7FBAC9; color:#0A4453;}
+  .rpre.on small{color:#3B7A8C;}
+  .rpre:active{background:#E1EEF3;}
+  .rnote{font-size:11.5px; color:#8497A5; margin:0; line-height:1.45;}
 
   /* ---------- stage ---------- */
   #stage{flex:1 1 auto; position:relative; min-height:0; background:#fff; touch-action:none;}
@@ -183,16 +244,49 @@
     <button class="icbtn" id="btnMenu" aria-label="メニュー">☰</button>
     <div class="htitle">
       <b id="titleText">コース図</b>
-      <span id="subText">20m × 38m</span>
+      <span id="subText">1m方眼 ・ 障害物 0個</span>
     </div>
     <button class="icbtn" id="btnPng" aria-label="画像で保存">⤓</button>
   </div>
   <div class="chips2" id="statChips">
+    <button class="ringchip" id="btnRing" aria-label="リンクサイズを変更">
+      <span class="lb">リンク</span><b id="ringChipSize">20×38</b><span class="u">m</span><span class="pen">✎</span>
+    </button>
     <span class="chip"><b id="statTotal">0.0</b>m 総距離</span>
     <span class="chip"><b id="statCnt">0</b>番号</span>
     <span class="chip"><b id="statObs">0</b>障害物</span>
   </div>
 </header>
+
+<!-- ===== リンクサイズ（ヘッダーのチップから開く） ===== -->
+<div id="ringPop" class="hidden" role="dialog" aria-modal="true" aria-label="リンクサイズ">
+  <div class="ringcard">
+    <div class="rh">
+      <b>リンクサイズ<em>タップで図面に反映</em></b>
+      <button class="x" id="ringClose" aria-label="閉じる">✕</button>
+    </div>
+    <div class="rrow">
+      <span class="rl">幅</span>
+      <button class="rstep" data-dim="w" data-d="-1" aria-label="幅を1m減らす">−</button>
+      <input type="number" id="rsW" inputmode="numeric" min="8" max="60" step="1" aria-label="リンクの幅（m）">
+      <button class="rstep" data-dim="w" data-d="1" aria-label="幅を1m増やす">＋</button>
+      <span class="ru">m</span>
+    </div>
+    <div class="rrow">
+      <span class="rl">奥行</span>
+      <button class="rstep" data-dim="h" data-d="-1" aria-label="奥行を1m減らす">−</button>
+      <input type="number" id="rsH" inputmode="numeric" min="8" max="80" step="1" aria-label="リンクの奥行（m）">
+      <button class="rstep" data-dim="h" data-d="1" aria-label="奥行を1m増やす">＋</button>
+      <span class="ru">m</span>
+    </div>
+    <div class="rpresets">
+      <button class="rpre" data-rsize="20,38">20×38<small>小平尾町</small></button>
+      <button class="rpre" data-rsize="20,40">20×40<small>&nbsp;</small></button>
+      <button class="rpre" data-rsize="24,40">24×40<small>&nbsp;</small></button>
+    </div>
+    <p class="rnote">変えると1m方眼・二重枠・目盛りがすぐ描き直され、この端末にも保存されます。</p>
+  </div>
+</div>
 
 <main id="stage">
   <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -260,9 +354,9 @@
         </div>
       </div>
       <div class="frow" style="gap:6px;flex-wrap:wrap">
-        <button class="pill" data-size="20,38">20×38m</button>
-        <button class="pill" data-size="20,40">20×40m</button>
-        <button class="pill" data-size="24,40">24×40m</button>
+        <button class="pill" data-size="20,38">20×38 小平尾町</button>
+        <button class="pill" data-size="20,40">20×40</button>
+        <button class="pill" data-size="24,40">24×40</button>
       </div>
 
       <h3>表示・操作</h3>
@@ -392,6 +486,7 @@ var lastHitPad = 0.5;
 
 function rad(d){ return d * D2R; }
 function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function num(v,d){ var n = parseFloat(v); return isFinite(n) ? n : d; }
 function round(v,n){ var k=Math.pow(10,n); return Math.round(v*k)/k; }
 function f(v){ return Math.round(v*1000)/1000; }
 function esc(s){
@@ -933,7 +1028,8 @@ function updateHud(){
   $('statCnt').textContent = st.numbers;
   $('statObs').textContent = S.obstacles.length;
   $('titleText').textContent = S.title;
-  $('subText').textContent = S.ring.w + 'm × ' + S.ring.h + 'm ・ 障害物 ' + S.obstacles.length + '個';
+  $('subText').textContent = '1m方眼 ・ 障害物 ' + S.obstacles.length + '個';
+  syncRingUI();
   var o = selected();
   var panel = $('selPanel');
   if(o && S.mode === 'edit'){
@@ -968,6 +1064,37 @@ function updateHud(){
   } else {
     panel.classList.add('hidden');
   }
+}
+
+/* リンクサイズの変更（ヘッダーのチップ／メニューのどちらからでも同じ処理） */
+function applyRingSize(w, h){
+  S.ring.w = clamp(Math.round(num(w, S.ring.w)), 8, 60);
+  S.ring.h = clamp(Math.round(num(h, S.ring.h)), 8, 80);
+  S.obstacles.forEach(function(o){
+    o.x = clamp(o.x, 0, S.ring.w); o.y = clamp(o.y, 0, S.ring.h);
+    if(o.type === 'tunnel'){
+      o.s.x = clamp(o.s.x,0,S.ring.w); o.s.y = clamp(o.s.y,0,S.ring.h);
+      o.e.x = clamp(o.e.x,0,S.ring.w); o.e.y = clamp(o.e.y,0,S.ring.h);
+    }
+  });
+  view.cx = null; view.cy = null; view.zoom = 1;
+  save(); render();
+}
+
+/* リンクサイズの表示（ヘッダーのチップとポップオーバーの入力を揃える） */
+function syncRingUI(){
+  var w = S.ring.w, h = S.ring.h;
+  var chip = $('ringChipSize');
+  if(chip) chip.textContent = w + '×' + h;
+  var btn = $('btnRing');
+  if(btn) btn.setAttribute('aria-label', 'リンクサイズ ' + w + 'm × ' + h + 'm を変更');
+  var iw = $('rsW'), ih = $('rsH');
+  if(iw && document.activeElement !== iw) iw.value = w;
+  if(ih && document.activeElement !== ih) ih.value = h;
+  document.querySelectorAll('.rpre[data-rsize]').forEach(function(b){
+    var p = b.getAttribute('data-rsize').split(',');
+    b.classList.toggle('on', +p[0] === w && +p[1] === h);
+  });
 }
 
 var toastTimer = null;
@@ -1458,18 +1585,8 @@ function bind(){
     S.title = this.value.trim() || 'コース図'; save(); render();
   });
   function applySize(){
-    var w = clamp(parseFloat($('inpW').value) || S.ring.w, 8, 60);
-    var h = clamp(parseFloat($('inpH').value) || S.ring.h, 8, 80);
-    S.ring.w = Math.round(w); S.ring.h = Math.round(h);
-    S.obstacles.forEach(function(o){
-      o.x = clamp(o.x, 0, S.ring.w); o.y = clamp(o.y, 0, S.ring.h);
-      if(o.type === 'tunnel'){
-        o.s.x = clamp(o.s.x,0,S.ring.w); o.s.y = clamp(o.s.y,0,S.ring.h);
-        o.e.x = clamp(o.e.x,0,S.ring.w); o.e.y = clamp(o.e.y,0,S.ring.h);
-      }
-    });
-    view.cx = null; view.cy = null; view.zoom = 1;
-    save(); render();
+    applyRingSize($('inpW').value, $('inpH').value);
+    $('inpW').value = S.ring.w; $('inpH').value = S.ring.h;
   }
   $('inpW').addEventListener('change', applySize);
   $('inpH').addEventListener('change', applySize);
@@ -1478,6 +1595,43 @@ function bind(){
       var p = b.getAttribute('data-size').split(',');
       $('inpW').value = p[0]; $('inpH').value = p[1]; applySize();
       toast('リンクを ' + p[0] + 'm × ' + p[1] + 'm にしました');
+    });
+  });
+
+  /* ヘッダーのリンクサイズチップ → ポップオーバー */
+  var ringPop = $('ringPop');
+  function openRing(){
+    syncRingUI();
+    var hr = document.querySelector('header');
+    var bottom = hr ? hr.getBoundingClientRect().bottom : 96;
+    ringPop.style.paddingTop = Math.max(8, bottom + 8) + 'px';
+    ringPop.classList.remove('hidden');
+  }
+  function closeRing(){ ringPop.classList.add('hidden'); }
+  $('btnRing').addEventListener('click', openRing);
+  $('ringClose').addEventListener('click', closeRing);
+  ringPop.addEventListener('click', function(e){ if(e.target === ringPop) closeRing(); });
+  function fromRingInputs(){
+    applyRingSize($('rsW').value, $('rsH').value);
+    syncRingUI();
+  }
+  $('rsW').addEventListener('change', fromRingInputs);
+  $('rsH').addEventListener('change', fromRingInputs);
+  document.querySelectorAll('.rstep').forEach(function(b){
+    b.addEventListener('click', function(){
+      var dim = b.getAttribute('data-dim'), d = +b.getAttribute('data-d');
+      if(dim === 'w') applyRingSize(S.ring.w + d, S.ring.h);
+      else applyRingSize(S.ring.w, S.ring.h + d);
+      syncRingUI();
+    });
+  });
+  document.querySelectorAll('.rpre[data-rsize]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var p = b.getAttribute('data-rsize').split(',');
+      applyRingSize(+p[0], +p[1]);
+      syncRingUI();
+      toast('リンクを ' + p[0] + 'm × ' + p[1] + 'm にしました');
+      closeRing();
     });
   });
 

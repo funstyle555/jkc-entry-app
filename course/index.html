@@ -324,6 +324,7 @@
   .mchips{display:flex; gap:6px; flex-wrap:wrap; margin-top:7px;}
   .mchip{font-size:11px; font-weight:700; padding:5px 9px; border-radius:999px; background:#EEF4F7; border:1px solid #DDE7ED; color:#20505F;}
   .mchip:active{background:#DCEBF1;}
+  .mchip .mnote{font-weight:600; font-size:10px; color:#6B8394; margin-left:5px;}
   .apikeyhelp{font-size:11.5px; color:#6B8394; line-height:1.6; margin:7px 0 0;}
   .apikeyhelp a{color:#136E82;}
   .security{display:flex; gap:8px; margin-top:14px; border-radius:11px; background:#F4F8FA; border:1px solid #E1EAF0; padding:9px 11px; font-size:11.5px; color:#4B6473; line-height:1.6;}
@@ -633,7 +634,7 @@
 
       <h3>モデル</h3>
       <div class="keyrow">
-        <input type="text" id="aiModel" placeholder="gemini-2.5-flash" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <input type="text" id="aiModel" placeholder="gemini-3.8-flash" autocapitalize="off" autocorrect="off" spellcheck="false">
       </div>
       <div class="mchips" id="aiModelChips"></div>
 
@@ -1746,7 +1747,8 @@ var AI_MAX_PHOTOS = 12;
 var AI_PROVIDERS = {
   gemini: {
     label:'Google Gemini', free:'無料枠あり',
-    models:['gemini-2.5-flash','gemini-2.5-pro','gemini-2.0-flash'],
+    models:['gemini-3.8-flash','gemini-4-hydrogen','gemini-3.5-flash-lite'],
+    modelNotes:{ 'gemini-3.8-flash':'標準・おすすめ', 'gemini-4-hydrogen':'高精度', 'gemini-3.5-flash-lite':'軽量・高速' },
     keyUrl:'https://aistudio.google.com/apikey',
     keyHelp:'Google AI Studio（aistudio.google.com/apikey）で無料で取得できます。'
   },
@@ -1764,6 +1766,21 @@ var AI_PROVIDERS = {
   }
 };
 
+/* 廃止された Gemini モデル名を現行モデルへ置き換える（2.x系は新規ユーザーに開放されなくなった） */
+var GEMINI_MODEL_ALIAS = {
+  'gemini-2.5-flash-lite':'gemini-3.5-flash-lite',
+  'gemini-2.0-flash-lite':'gemini-3.5-flash-lite'
+};
+function defaultGeminiModel(){ return AI_PROVIDERS.gemini.models[0]; }
+function migrateGeminiModel(m){
+  var s = String(m == null ? '' : m).trim();
+  if(!s) return s;
+  var low = s.toLowerCase();
+  if(GEMINI_MODEL_ALIAS[low]) return GEMINI_MODEL_ALIAS[low];
+  if(/^gemini-(1|2)(\.\d+)?-/.test(low)) return defaultGeminiModel();
+  return s;
+}
+
 var aiCfg = { provider:'gemini', models:{}, keys:{} };
 (function(){
   Object.keys(AI_PROVIDERS).forEach(function(p){ aiCfg.models[p] = AI_PROVIDERS[p].models[0]; aiCfg.keys[p] = ''; });
@@ -1780,6 +1797,12 @@ var aiCfg = { provider:'gemini', models:{}, keys:{} };
       }
     }
   } catch(e){ console.warn('AI設定の読み込みに失敗', e); }
+  /* 保存済みのモデル名が古ければ、起動時に現行モデルへ自動で置き換える（ユーザーが再設定しなくても動くように） */
+  var migrated = migrateGeminiModel(aiCfg.models.gemini);
+  if(migrated && migrated !== aiCfg.models.gemini){
+    aiCfg.models.gemini = migrated;
+    persistAiCfg();
+  }
 })();
 
 function persistAiCfg(){
@@ -1789,8 +1812,9 @@ function persistAiCfg(){
 
 function aiActiveKey(){ return (aiCfg.keys[aiCfg.provider] || '').trim(); }
 function aiActiveModel(){
-  var m = (aiCfg.models[aiCfg.provider] || '').trim();
-  return m || AI_PROVIDERS[aiCfg.provider].models[0];
+  var p = aiCfg.provider, m = (aiCfg.models[p] || '').trim();
+  if(p === 'gemini') m = migrateGeminiModel(m);
+  return m || AI_PROVIDERS[p].models[0];
 }
 
 function syncAiStatus(){
@@ -1815,11 +1839,19 @@ function renderModelChips(){
   var box = $('aiModelChips');
   if(!box) return;
   box.innerHTML = '';
-  AI_PROVIDERS[aiCfg.provider].models.forEach(function(m){
+  var meta = AI_PROVIDERS[aiCfg.provider], notes = meta.modelNotes || {};
+  meta.models.forEach(function(m){
     var b = document.createElement('button');
     b.className = 'mchip';
     b.type = 'button';
-    b.textContent = m;
+    b.setAttribute('data-model', m);
+    b.appendChild(document.createTextNode(m));
+    if(notes[m]){
+      var n = document.createElement('span');
+      n.className = 'mnote';
+      n.textContent = notes[m];
+      b.appendChild(n);
+    }
     b.addEventListener('click', function(){ $('aiModel').value = m; });
     box.appendChild(b);
   });
@@ -2060,15 +2092,19 @@ function callProvider(key, model, prompt, images){
     images.forEach(function(img){
       parts.push({ inline_data: { mime_type:'image/jpeg', data: dataUrlBase64(img.dataUrl) } });
     });
-    var gurl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
-    return fetchJson(gurl, {
-      method:'POST',
-      headers: { 'Content-Type':'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        contents: [{ role:'user', parts: parts }],
-        generationConfig: { temperature: 0.2, responseMimeType: 'application/json', maxOutputTokens: 8192 }
-      })
-    }).then(function(data){
+    var gbody = JSON.stringify({
+      contents: [{ role:'user', parts: parts }],
+      generationConfig: { temperature: 0.2, responseMimeType: 'application/json', maxOutputTokens: 8192 }
+    });
+    var postGemini = function(m){
+      var gurl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent';
+      return fetchJson(gurl, {
+        method:'POST',
+        headers: { 'Content-Type':'application/json', 'x-goog-api-key': key },
+        body: gbody
+      });
+    };
+    var readGemini = function(data){
       var cand = (data.candidates || [])[0];
       if(!cand){
         var pf = data.promptFeedback || {};
@@ -2080,6 +2116,19 @@ function callProvider(key, model, prompt, images){
       if(!txt || !txt.trim()) throw aiFail('AIの応答が空でした', 'モデルを変えるか、もう一度お試しください。');
       if(cand.finishReason === 'MAX_TOKENS') throw aiFail('AIの返答が途中で切れました', '写真の枚数を減らすか、モデルを変えてお試しください。', 'finishReason: MAX_TOKENS');
       return txt;
+    };
+    return postGemini(model).then(readGemini).catch(function(err){
+      /* 廃止されたモデル名で404が返ったら、現行モデルへ自動で切り替えて1回だけやり直す */
+      var msg = String((err && err.friendlyBody) || '') + ' ' + String((err && err.detail) || '');
+      var retired = (err && err.status === 404) ||
+        /no longer available|not (found|available) for model|unknown model|not supported for|does not exist/i.test(msg);
+      var fallback = defaultGeminiModel();
+      if(!retired || !fallback || fallback === model) throw err;
+      aiCfg.models.gemini = fallback;
+      persistAiCfg();
+      syncAiStatus();
+      toast('このモデルは使えなくなったため ' + fallback + ' で解析します');
+      return postGemini(fallback).then(readGemini);
     });
   }
   if(p === 'openai'){
@@ -2368,6 +2417,11 @@ function analyzePhotos(){
     var body = err.friendlyBody || 'もう一度お試しください。';
     var title = err.friendlyTitle || '解析に失敗しました';
     if(/APIキー/.test(title)) body += '\nAI設定を開いて、キーを貼り直してください（コピー漏れ・前後の空白・別サービスのキーでないか）。';
+    else if(err.status === 404){
+      body += (aiCfg.provider === 'gemini')
+        ? '\nAI設定を開いて、モデル名を「' + defaultGeminiModel() + '」に変えて保存してください。'
+        : '\nAI設定でモデル名を確認してください。';
+    }
     else if(err.status === 429) body += '\n無料枠の上限か、短時間の連続実行が原因の場合があります。時間をおくか、モデルを変えてみてください。';
     else if(/通信/.test(title)){
       body = aiCfg.provider === 'openai'
@@ -2645,7 +2699,8 @@ function bind(){
     var p = $('aiProvider').value;
     if(!AI_PROVIDERS[p]) return;
     aiCfg.provider = p;
-    aiCfg.models[p] = ($('aiModel').value || '').trim() || AI_PROVIDERS[p].models[0];
+    var mval = ($('aiModel').value || '').trim() || AI_PROVIDERS[p].models[0];
+    aiCfg.models[p] = (p === 'gemini') ? migrateGeminiModel(mval) : mval;
     aiCfg.keys[p] = ($('aiKey').value || '').trim();
     persistAiCfg();
     syncAiStatus();

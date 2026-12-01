@@ -357,7 +357,7 @@
   </div>
   <div class="chips2" id="statChips">
     <button class="ringchip" id="btnRing" aria-label="リンクサイズを変更">
-      <span class="lb">リンク</span><b id="ringChipSize">20×38</b><span class="u">m</span><span class="pen">✎</span>
+      <span class="lb">リンク</span><b id="ringChipSize">30×40</b><span class="u">m</span><span class="pen">✎</span>
     </button>
     <span class="chip"><b id="statTotal">0.0</b>m 総距離</span>
     <span class="chip"><b id="statCnt">0</b>番号</span>
@@ -386,6 +386,7 @@
       <span class="ru">m</span>
     </div>
     <div class="rpresets">
+      <button class="rpre" data-rsize="30,40">30×40<small>標準</small></button>
       <button class="rpre" data-rsize="20,38">20×38<small>小平尾町</small></button>
       <button class="rpre" data-rsize="20,40">20×40<small>&nbsp;</small></button>
       <button class="rpre" data-rsize="24,40">24×40<small>&nbsp;</small></button>
@@ -460,6 +461,7 @@
         </div>
       </div>
       <div class="frow" style="gap:6px;flex-wrap:wrap">
+        <button class="pill" data-size="30,40">30×40 標準</button>
         <button class="pill" data-size="20,38">20×38 小平尾町</button>
         <button class="pill" data-size="20,40">20×40</button>
         <button class="pill" data-size="24,40">24×40</button>
@@ -472,8 +474,8 @@
 
       <h3>データ</h3>
       <button class="bigbtn" id="btnPhoto2"><span class="em">📷</span>写真からコース図を作成（AI）</button>
-      <button class="bigbtn" id="btnPreset"><span class="em">📋</span>小平尾町リンク（2026/11/28）を読み込む</button>
-      <button class="bigbtn" id="btnNew"><span class="em">🗒️</span>新規（空のリンク）</button>
+      <button class="bigbtn" id="btnPreset"><span class="em">📋</span>小平尾町リンク 2026/11/28（サンプル）を読み込む</button>
+      <button class="bigbtn" id="btnNew"><span class="em">🗒️</span>新しく作り直す（30×40m クリア）</button>
       <button class="bigbtn" id="btnJson"><span class="em">🔗</span>JSON 読み込み・保存（シルフィ連携）</button>
       <button class="bigbtn" id="btnPng2"><span class="em">🖼️</span>PNG画像で保存・共有</button>
       <a class="bigbtn" href="../" style="text-decoration:none"><span class="em">🏠</span>トップへ（ツール一覧）</a>
@@ -501,7 +503,7 @@
     <div class="sheetbody">
       <h3>JSON 読み込み</h3>
       <p class="note" style="margin:0 0 8px">シルフィが作ったコースJSONを貼り付けるか、ファイルを選んでください。</p>
-      <textarea id="jsonText" placeholder='{ "title":"…", "ring":{"w":20,"h":38}, "obstacles":[ … ] }'></textarea>
+      <textarea id="jsonText" placeholder='{ "title":"…", "ring":{"w":30,"h":40}, "obstacles":[ … ] }'></textarea>
       <div class="btnrow" style="margin:8px 0 16px">
         <button class="btn" id="btnJsonFile">ファイルを選ぶ</button>
         <button class="btn primary" id="btnJsonLoad">この内容を読み込む</button>
@@ -573,7 +575,7 @@
 
       <h3>リンクサイズ</h3>
       <div class="ringline">
-        現在の <b id="photoRingSize">20×38m</b> に合わせて配置
+        現在の <b id="photoRingSize">30×40m</b> に合わせて配置
         <button id="btnRingFromPhoto">変更</button>
       </div>
       <label class="tgl wide" style="margin:8px 0 0"><input type="checkbox" id="ckRingEst"><span>リンクサイズも写真から推定する</span></label>
@@ -672,6 +674,7 @@
    定数・ユーティリティ
    ======================================================= */
 var STORE_KEY = 'funstyle_course_app_v1';
+var SAMPLE_RESET_KEY = 'funstyle_course_sample_reset_v1';
 var D2R = Math.PI / 180;
 var PAD = 1.35;                       // 枠外の余白(m)。目盛り数字が入る
 var FONT = "-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic',sans-serif";
@@ -780,8 +783,8 @@ function normalizeObstacle(o, idx){
 
 function normalize(d){
   var ring = d.ring || {};
-  var w = +(ring.w != null ? ring.w : (ring.width_m != null ? ring.width_m : 20));
-  var h = +(ring.h != null ? ring.h : (ring.length_m != null ? ring.length_m : 38));
+  var w = +(ring.w != null ? ring.w : (ring.width_m != null ? ring.width_m : 30));
+  var h = +(ring.h != null ? ring.h : (ring.length_m != null ? ring.length_m : 40));
   var obs = (Array.isArray(d.obstacles) ? d.obstacles : []).map(normalizeObstacle);
   var ids = {};
   obs.forEach(function(o){ ids[o.id] = 1; });
@@ -789,8 +792,8 @@ function normalize(d){
     .map(function(x){ return (typeof x === 'string') ? x : (x && (x.id || x.obstacle)); })
     .filter(function(id){ return id && ids[id]; });
   return {
-    title: d.title || 'コース図',
-    ring: { w: w>0?w:20, h: h>0?h:38 },
+    title: d.title || '新しいコース',
+    ring: { w: w>0?w:30, h: h>0?h:40 },
     obstacles: obs,
     sequence: seq,
     labelOffsets: d.labelOffsets || d.numberOffsets || {},
@@ -803,39 +806,69 @@ function normalize(d){
 }
 
 function defaultCourse(){
-  return normalize({ title:'新しいコース', ring:{w:20,h:38}, obstacles:[], sequence:[] });
+  return normalize({ title:'新しいコース', ring:{w:30,h:40}, obstacles:[], sequence:[] });
+}
+
+/* 保存内容が日記の初期サンプル（小平尾町リンク・未編集）のままかどうか */
+function isUntouchedSample(d){
+  var presets = window.COURSE_PRESETS || {};
+  var p = presets.kobirao_20261128;
+  if(!p) return false;
+  try{
+    var a = normalize(d);
+    var b = normalize(JSON.parse(JSON.stringify(p)));
+    if(a.title !== b.title) return false;             // タイトルを変えていたら編集済み
+    if(a.sequence.length !== 0) return false;          // 番号を振っていたら編集済み
+    if(a.ring.w !== b.ring.w || a.ring.h !== b.ring.h) return false;
+    if(a.obstacles.length !== b.obstacles.length) return false;
+    return JSON.stringify(a.obstacles) === JSON.stringify(b.obstacles);
+  } catch(e){ return false; }
+}
+
+function persistNow(){
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      title:S.title, ring:S.ring, obstacles:S.obstacles, sequence:S.sequence,
+      labelOffsets:S.labelOffsets, snap:S.snap, showPath:S.showPath, showNumbers:S.showNumbers
+    }));
+  } catch(e){ console.warn('save failed', e); }
 }
 
 function loadCourse(){
+  var d = null;
   try {
     var raw = localStorage.getItem(STORE_KEY);
     if(raw){
-      var d = JSON.parse(raw);
-      if(d && (d.obstacles || d.ring)) { S = normalize(d); return; }
+      var parsed = JSON.parse(raw);
+      if(parsed && (parsed.obstacles || parsed.ring)) d = parsed;
     }
   } catch(e){ console.warn(e); }
-  var presets = window.COURSE_PRESETS || {};
-  var keys = Object.keys(presets);
-  if(keys.length){
-    S = normalize(JSON.parse(JSON.stringify(presets[keys[0]])));
-    S.title = S.title || '小平尾町リンク';
-  } else {
-    S = defaultCourse();
+
+  if(d){
+    /* 初期サンプルが未編集のまま残っている端末は、1回だけ新しい初期状態（30×40m・0個）に切り替他 */
+    var migrated = false;
+    try { migrated = localStorage.getItem(SAMPLE_RESET_KEY) === '1'; } catch(e){}
+    if(!migrated){
+      try { localStorage.setItem(SAMPLE_RESET_KEY, '1'); } catch(e){}
+      if(isUntouchedSample(d)){
+        S = defaultCourse();
+        persistNow();
+        return;
+      }
+    }
+    S = normalize(d);
+    return;
   }
+
+  /* 初回起動（この端末に保存なし）は、真っさらな 30m × 40m の方眼紙から */
+  S = defaultCourse();
+  persistNow();
 }
 
 var saveTimer = null;
 function save(){
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(function(){
-    try {
-      var d = {
-        title:S.title, ring:S.ring, obstacles:S.obstacles, sequence:S.sequence,
-        labelOffsets:S.labelOffsets, snap:S.snap, showPath:S.showPath, showNumbers:S.showNumbers
-      };
-      localStorage.setItem(STORE_KEY, JSON.stringify(d));
-    } catch(e){ console.warn('save failed', e); }
-  }, 250);
+  saveTimer = setTimeout(persistNow, 250);
 }
 
 /* =======================================================
@@ -2600,11 +2633,11 @@ function bind(){
     toast('小平尾町リンク（11/28）を読み込みました');
   });
   $('btnNew').addEventListener('click', function(){
-    if(S.obstacles.length && !confirm('今のコースを消して、空のリンクから始めます。')) return;
+    if(S.obstacles.length && !confirm('今のコースを消して、30×40m の空のリンクから始めます。')) return;
     S = defaultCourse();
     view.cx = null; view.cy = null; view.zoom = 1;
     save(); render(); menu.classList.add('hidden');
-    toast('空のリンクを作りました');
+    toast('30×40m の空のリンクを作りました');
   });
 
   var jsonSheet = $('jsonSheet');
@@ -2762,6 +2795,8 @@ render();
 /* 最初の案内 */
 if(S.obstacles.length){
   hint('障害物をタップで編集 ・ 右下＋で拡大', 3600);
+} else {
+  hint('下の「＋ハードル」で追加 ・ ☰ でサンプルも読めます', 4200);
 }
 
 })();

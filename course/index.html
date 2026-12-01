@@ -44,10 +44,26 @@
   .htitle{flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.25;}
   .htitle b{font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; letter-spacing:.01em;}
   .htitle span{font-size:11px; opacity:.75;}
-  .chips2{display:flex; align-items:center; gap:6px; margin-top:7px; overflow-x:auto; scrollbar-width:none;}
+  .hrow2{display:flex; align-items:center; gap:6px; margin-top:7px;}
+  .chips2{display:flex; align-items:center; gap:5px; flex:1 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none;}
   .chips2::-webkit-scrollbar{display:none;}
+  .chips2.fade{
+    -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 16px),transparent);
+    mask-image:linear-gradient(to right,#000 calc(100% - 16px),transparent);
+  }
+  /* コースをクリア（ヘッダー2行目の右端・常に見える位置） */
+  .clearbtn{
+    flex:none; height:30px; padding:0 8px; border-radius:999px;
+    background:rgba(255,255,255,.94); color:#A8312A; font-size:11px; font-weight:800;
+    display:flex; align-items:center; gap:3px; white-space:nowrap; letter-spacing:.02em;
+    box-shadow:0 1px 6px rgba(3,32,40,.24); border:1px solid rgba(255,255,255,.7);
+  }
+  .clearbtn .em{font-size:11px; line-height:1;}
+  .clearbtn.compact{padding:0 10px; font-size:11px;}
+  .clearbtn.compact .em{display:none;}
+  .clearbtn:active{background:#FBE6E3;}
   .chip{
-    flex:none; font-size:11.5px; padding:3px 9px; border-radius:999px;
+    flex:none; font-size:11.5px; padding:3px 8px; border-radius:999px;
     background:rgba(255,255,255,.16); white-space:nowrap; display:flex; align-items:center; gap:4px;
   }
   .chip b{font-size:13px; font-variant-numeric:tabular-nums;}
@@ -355,12 +371,15 @@
     <button class="icbtn photo" id="btnPhoto" aria-label="写真からコース図を作成"><span class="em">📷</span>写真</button>
     <button class="icbtn" id="btnPng" aria-label="画像で保存">⤓</button>
   </div>
-  <div class="chips2" id="statChips">
-    <button class="ringchip" id="btnRing" aria-label="リンクサイズを変更">
-      <span class="lb">リンク</span><b id="ringChipSize">30×40</b><span class="u">m</span><span class="pen">✎</span>
-    </button>
-    <span class="chip"><b id="statTotal">0.0</b>m 総距離</span>
-    <span class="chip"><b id="statCnt">0</b>番号</span>
+  <div class="hrow2">
+    <div class="chips2" id="statChips">
+      <button class="ringchip" id="btnRing" aria-label="リンクサイズを変更">
+        <span class="lb">リンク</span><b id="ringChipSize">30×40</b><span class="u">m</span><span class="pen">✎</span>
+      </button>
+      <span class="chip"><b id="statTotal">0.0</b>m 総距離</span>
+      <span class="chip"><b id="statCnt">0</b>番号</span>
+    </div>
+    <button class="clearbtn" id="btnClearCourse" aria-label="コースをクリアして30×40mの方眼紙に戻す"><span class="em">🗑️</span>クリア</button>
   </div>
 </header>
 
@@ -680,7 +699,7 @@ var PAD = 1.35;                       // 枠外の余白(m)。目盛り数字が
 var FONT = "-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic',sans-serif";
 
 var C = {
-  ink:'#1E293B', grid:'#DCE3EA', axis:'#94A3B8', border:'#3B9AB2',
+  ink:'#1E293B', grid:'#DCE3EA', gridCenter:'#A5B9C9', axis:'#94A3B8', border:'#3B9AB2',
   accent:'#2C8AA6',
   tunnel:'#8FD3F4', tunnelEdge:'#1B4965', contact:'#B83227',
   contactLight:'#FDF2F2', contactZone:'#FAD4D4',
@@ -956,11 +975,23 @@ function txt(xm, ym, str, o){
 
 function frameSvg(){
   var w = S.ring.w, h = S.ring.h, s = '', x, y;
+  var cx = w/2, cy = h/2;                 /* センターライン（リンク中央。サイズ変更に自動追従） */
   s += '<rect x="' + f(-PAD) + '" y="' + f(-PAD) + '" width="' + f(w+2*PAD) + '" height="' + f(h+2*PAD) +
        '" fill="#fff" stroke="' + C.border + '" stroke-width="0.10"/>';
   s += '<rect x="0" y="0" width="' + f(w) + '" height="' + f(h) + '" fill="none" stroke="' + C.border + '" stroke-width="0.06"/>';
-  for(x=1;x<w;x++) s += '<line x1="'+f(x)+'" y1="0" x2="'+f(x)+'" y2="'+f(h)+'" stroke="'+C.grid+'" stroke-width="0.05" stroke-dasharray="0.16 0.16"/>';
-  for(y=1;y<h;y++) s += '<line x1="0" y1="'+f(y)+'" x2="'+f(w)+'" y2="'+f(y)+'" stroke="'+C.grid+'" stroke-width="0.05" stroke-dasharray="0.16 0.16"/>';
+  for(x=1;x<w;x++){
+    if(Math.abs(x-cx) < 1e-6) continue;   /* 中央はセンターラインで描く */
+    s += '<line x1="'+f(x)+'" y1="0" x2="'+f(x)+'" y2="'+f(h)+'" stroke="'+C.grid+'" stroke-width="0.05" stroke-dasharray="0.16 0.16"/>';
+  }
+  for(y=1;y<h;y++){
+    if(Math.abs(y-cy) < 1e-6) continue;
+    s += '<line x1="0" y1="'+f(y)+'" x2="'+f(w)+'" y2="'+f(y)+'" stroke="'+C.grid+'" stroke-width="0.05" stroke-dasharray="0.16 0.16"/>';
+  }
+  /* センターライン：1m方眼より少しだけ濃い破線で、リンクの中心が一目でわかるように */
+  s += '<line class="cl" data-center="v" x1="'+f(cx)+'" y1="0" x2="'+f(cx)+'" y2="'+f(h)+
+       '" stroke="'+C.gridCenter+'" stroke-width="0.08" stroke-dasharray="0.30 0.15"/>';
+  s += '<line class="cl" data-center="h" x1="0" y1="'+f(cy)+'" x2="'+f(w)+'" y2="'+f(cy)+
+       '" stroke="'+C.gridCenter+'" stroke-width="0.08" stroke-dasharray="0.30 0.15"/>';
   for(x=1;x<=w;x++){ s += txt(x-0.5, -0.66, x); s += txt(x-0.5, h+0.66, x); }
   for(y=1;y<=h;y++){ s += txt(-0.66, y-0.5, y); s += txt(w+0.66, y-0.5, y); }
   return s;
@@ -1284,6 +1315,19 @@ function stats(){
   return { total: total, numbers: S.sequence.length, uniq: Object.keys(uniq).length };
 }
 
+/* 2行目のチップ列と「クリア」ボタンの幅合わせ：
+   入りきらなければ先にボタンの絵文字を落とし、それでも溢れると右端をフェード（横スクロール可） */
+function syncChipFit(){
+  var chipsEl = $('statChips'), btn = $('btnClearCourse');
+  if(!chipsEl || !btn) return;
+  chipsEl.classList.remove('fade');
+  btn.classList.remove('compact');
+  if(chipsEl.scrollWidth > chipsEl.clientWidth + 1){
+    btn.classList.add('compact');
+    if(chipsEl.scrollWidth > chipsEl.clientWidth + 1) chipsEl.classList.add('fade');
+  }
+}
+
 function updateHud(){
   var st = stats();
   $('statTotal').textContent = st.total.toFixed(1);
@@ -1291,6 +1335,7 @@ function updateHud(){
   var sob = $('statObs'); if(sob) sob.textContent = S.obstacles.length;
   $('titleText').textContent = S.title;
   $('subText').textContent = '1m方眼 ・ 障害物 ' + S.obstacles.length + '個';
+  syncChipFit();
   syncRingUI();
   var o = selected();
   var panel = $('selPanel');
@@ -2500,6 +2545,21 @@ function closePhotoSheet(){
 }
 
 /* =======================================================
+   コースをクリア（30×40m の真っさらな方眼紙へ）
+   ヘッダーの「🗑️ クリア」と、メニューの「新しく作り直す」で共通
+   ======================================================= */
+function resetToBlankCourse(){
+  var dirty = (S.obstacles.length > 0) || (S.sequence.length > 0);
+  if(dirty && !confirm('現在のコースをクリアして、30×40m の方眼紙に戻しますか？')) return false;
+  S = defaultCourse();
+  view.cx = null; view.cy = null; view.zoom = 1;
+  var menu = $('menu'); if(menu) menu.classList.add('hidden');
+  persistNow(); render();
+  toast('30×40m の方眼紙に戻しました');
+  return true;
+}
+
+/* =======================================================
    初期化・イベント
    ======================================================= */
 function bind(){
@@ -2632,13 +2692,10 @@ function bind(){
     save(); render(); menu.classList.add('hidden');
     toast('小平尾町リンク（11/28）を読み込みました');
   });
-  $('btnNew').addEventListener('click', function(){
-    if(S.obstacles.length && !confirm('今のコースを消して、30×40m の空のリンクから始めます。')) return;
-    S = defaultCourse();
-    view.cx = null; view.cy = null; view.zoom = 1;
-    save(); render(); menu.classList.add('hidden');
-    toast('30×40m の空のリンクを作りました');
-  });
+  $('btnNew').addEventListener('click', function(){ resetToBlankCourse(); });
+
+  /* ヘッダー2行目の「🗑️ クリア」 */
+  $('btnClearCourse').addEventListener('click', function(){ resetToBlankCourse(); });
 
   var jsonSheet = $('jsonSheet');
   $('btnJson').addEventListener('click', function(){

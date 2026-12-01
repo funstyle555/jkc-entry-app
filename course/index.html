@@ -182,7 +182,7 @@
   /* ---------- overlay / sheets ---------- */
   .overlay{position:fixed; inset:0; background:rgba(8,32,40,.42); z-index:80; display:flex; align-items:flex-end; justify-content:center;}
   .sheet{
-    width:100%; max-width:560px; max-height:88vh; background:#fff;
+    width:100%; max-width:560px; max-height:88vh; background:#fff; position:relative;
     border-radius:20px 20px 0 0; display:flex; flex-direction:column;
     animation:up .22s ease-out; box-shadow:0 -6px 30px rgba(8,32,40,.24);
   }
@@ -225,6 +225,111 @@
   }
   .toast.on{opacity:1; transform:translateX(-50%) translateY(0);}
 
+  /* ---------- 写真から作成（AI解析） ---------- */
+  .icbtn.photo{
+    width:auto; padding:0 10px; gap:4px; font-size:12.5px; font-weight:800; letter-spacing:.01em;
+    background:#fff; color:#0B4B5C; box-shadow:0 1px 7px rgba(3,32,40,.28);
+  }
+  .icbtn.photo .em{font-size:15px;}
+  .icbtn.photo:active{background:#DCEDF3;}
+
+  .pshead{display:flex; align-items:center; gap:8px; margin:6px 0 7px;}
+  .pshead b{font-size:16px; color:#0F3E4C; flex:1;}
+  .pshead .x{
+    width:34px; height:34px; border-radius:9px; background:#EEF2F6; color:#47606E;
+    font-size:14px; display:flex; align-items:center; justify-content:center; flex:none;
+  }
+  .pshead .x:active{background:#E1E8EE;}
+
+  .aistatus{
+    display:flex; align-items:center; gap:9px; width:100%; text-align:left;
+    padding:9px 11px; border-radius:12px; border:1px dashed #B9CFD8; background:#F4FAFC;
+  }
+  .aistatus .dot{width:8px; height:8px; border-radius:99px; background:#C7564B; flex:none; margin:0 2px;}
+  .aistatus.on{border-style:solid; border-color:#BFE0E8; background:#EAF6F9;}
+  .aistatus.on .dot{background:#159A6B;}
+  .aistatus .tx{flex:1; min-width:0;}
+  .aistatus .tx b{display:block; font-size:13px; color:#0F3E4C;}
+  .aistatus .tx span{display:block; font-size:11.5px; color:#5D7B8A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .aistatus .go2{flex:none; font-size:11.5px; font-weight:700; color:#136E82; background:#fff; border:1px solid #CFE2E9; border-radius:999px; padding:5px 10px; white-space:nowrap;}
+
+  .pickrow{display:flex; gap:8px;}
+  .pickbtn{
+    flex:1; min-height:78px; border-radius:14px; background:#F5F9FB; border:1.5px solid #DCE7ED;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    font-size:13px; font-weight:700; color:#17414F;
+  }
+  .pickbtn .em{font-size:22px; line-height:1.15;}
+  .pickbtn small{font-size:10.5px; font-weight:600; color:#7A96A3;}
+  .pickbtn:active{background:#E4F1F6; border-color:#9FC9D6;}
+
+  .thumbs{display:flex; flex-wrap:wrap; gap:7px; margin-top:9px;}
+  .thumb{position:relative; width:74px; height:74px; border-radius:11px; overflow:hidden; background:#E8EFF3; border:1px solid #DCE7ED;}
+  .thumb img{width:100%; height:100%; object-fit:cover; display:block;}
+  .thumb .del{
+    position:absolute; top:3px; right:3px; width:22px; height:22px; border-radius:50%;
+    background:rgba(15,23,42,.72); color:#fff; font-size:12px; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .thumb .nx{position:absolute; left:4px; bottom:3px; font-size:9.5px; font-weight:800; color:#fff; background:rgba(15,23,42,.6); border-radius:99px; padding:0 5px;}
+  .thumb.add{
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
+    border:1.5px dashed #B9CFD8; background:#F8FBFC; color:#5D8391; font-size:10px; font-weight:700;
+  }
+  .thumb.add b{font-size:20px; line-height:1.1; font-weight:400;}
+
+  .ringline{display:flex; align-items:center; gap:8px; font-size:13px; color:#3F5A68;}
+  .ringline b{font-size:15px; color:#0F3E4C; font-variant-numeric:tabular-nums;}
+  .ringline button{margin-left:auto; font-size:12px; font-weight:700; color:#136E82; background:#EEF6F9; border:1px solid #CFE2E9; border-radius:999px; padding:6px 11px;}
+
+  #photoMemo{min-height:62px; font-family:inherit; font-size:13px;}
+
+  .go{
+    display:flex; align-items:center; justify-content:center; gap:7px; width:100%; min-height:52px;
+    margin-top:13px; border-radius:14px; background:linear-gradient(150deg,#0F6277,#2E8CA8); color:#fff;
+    font-size:15px; font-weight:800; box-shadow:0 4px 14px rgba(11,75,92,.26);
+  }
+  .go:active{filter:brightness(.94);}
+  .go:disabled{background:#C6D4DA; box-shadow:none; color:#fff;}
+
+  .errbox{margin-top:10px; border-radius:12px; background:#FDF1EF; border:1px solid #F3C9C2; padding:9px 11px; font-size:12.5px; color:#8E2A20; line-height:1.5;}
+  .errbox b{display:block; font-size:13px; margin-bottom:2px;}
+  .errbox .det{margin-top:6px; font-family:ui-monospace,Menlo,monospace; font-size:10.5px; color:#9C5148; max-height:76px; overflow:auto; white-space:pre-wrap; word-break:break-all;}
+
+  .resultcard{margin-top:12px; border-radius:14px; background:#EAF7F1; border:1px solid #BFE5D3; padding:11px 13px;}
+  .resultcard b{display:block; font-size:13.5px; color:#12603F; margin-bottom:3px;}
+  .resultcard p{margin:0; font-size:12px; color:#2F6B52; line-height:1.5; white-space:pre-line;}
+  .resultcard .acts{display:flex; gap:7px; margin-top:9px;}
+  .resultcard .acts button{flex:1; height:38px; border-radius:10px; font-size:12.5px; font-weight:700; background:#fff; border:1px solid #C6E3D5; color:#136E50;}
+  .resultcard .acts .primary2{background:#136E82; border-color:#136E82; color:#fff;}
+  .resultcard .acts button:disabled{opacity:.45;}
+  .againlink{display:block; margin:9px auto 0; font-size:12px; font-weight:700; color:#136E82; text-decoration:underline; text-underline-offset:3px;}
+  .formpart.done-hide{display:none !important;}
+
+  .loading{
+    position:absolute; inset:0; background:rgba(255,255,255,.94); z-index:5;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:11px;
+    text-align:center; padding:24px; border-radius:20px 20px 0 0;
+  }
+  .loading b{font-size:14.5px; color:#0F3E4C;}
+  .loading span{font-size:12px; color:#6B8394; line-height:1.5;}
+  .spin{width:38px; height:38px; border-radius:50%; border:3.5px solid #D7E7ED; border-top-color:#136E82; animation:sp .9s linear infinite;}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  select.aisel{width:100%; height:44px; border:1px solid #D8E1E8; border-radius:10px; padding:0 10px; background:#FBFDFE; font-size:14px; -webkit-appearance:none; appearance:none;}
+  .keyrow{display:flex; gap:6px;}
+  .keyrow input{flex:1; min-width:0; height:44px; border:1px solid #D8E1E8; border-radius:10px; padding:0 11px; background:#FBFDFE; font-size:14px; font-family:ui-monospace,Menlo,monospace;}
+  .keyrow .eye{width:46px; height:44px; border-radius:10px; background:#EEF4F7; border:1px solid #DDE7ED; font-size:16px; display:flex; align-items:center; justify-content:center; flex:none;}
+  .keyrow .eye:active{background:#DCEBF1;}
+  .mchips{display:flex; gap:6px; flex-wrap:wrap; margin-top:7px;}
+  .mchip{font-size:11px; font-weight:700; padding:5px 9px; border-radius:999px; background:#EEF4F7; border:1px solid #DDE7ED; color:#20505F;}
+  .mchip:active{background:#DCEBF1;}
+  .apikeyhelp{font-size:11.5px; color:#6B8394; line-height:1.6; margin:7px 0 0;}
+  .apikeyhelp a{color:#136E82;}
+  .security{display:flex; gap:8px; margin-top:14px; border-radius:11px; background:#F4F8FA; border:1px solid #E1EAF0; padding:9px 11px; font-size:11.5px; color:#4B6473; line-height:1.6;}
+  .security .lk{font-size:14px; line-height:1.2;}
+  #aiSheet{z-index:95;}
+
   /* ---------- 広い画面：スマホ幅のカラムに収める ---------- */
   @media (min-width: 860px){
     html{background:#DDE5EB;}
@@ -246,6 +351,7 @@
       <b id="titleText">コース図</b>
       <span id="subText">1m方眼 ・ 障害物 0個</span>
     </div>
+    <button class="icbtn photo" id="btnPhoto" aria-label="写真からコース図を作成"><span class="em">📷</span>写真</button>
     <button class="icbtn" id="btnPng" aria-label="画像で保存">⤓</button>
   </div>
   <div class="chips2" id="statChips">
@@ -364,12 +470,13 @@
       <label class="tgl wide"><input type="checkbox" id="ckPath2"><span>動線と区間距離を表示</span></label>
 
       <h3>データ</h3>
+      <button class="bigbtn" id="btnPhoto2"><span class="em">📷</span>写真からコース図を作成（AI）</button>
       <button class="bigbtn" id="btnPreset"><span class="em">📋</span>小平尾町リンク（2026/11/28）を読み込む</button>
       <button class="bigbtn" id="btnNew"><span class="em">🗒️</span>新規（空のリンク）</button>
       <button class="bigbtn" id="btnJson"><span class="em">🔗</span>JSON 読み込み・保存（シルフィ連携）</button>
       <button class="bigbtn" id="btnPng2"><span class="em">🖼️</span>PNG画像で保存・共有</button>
       <p class="note">このアプリのデータは自動でこの端末に保存されます（localStorage）。
-        JSONは写真から作ったコース配置をそのまま読み込めます。</p>
+        JSONは写真から作ったコース配置をそのまま読み込めます。写真のAI解析を使うときは、右上の「📷 写真」からAPIキーを設定してください。</p>
 
       <h3>使い方</h3>
       <p class="note">
@@ -377,9 +484,10 @@
         選択中はバー先の○をドラッグすると回転、スライダーで角度・長さ・トンネルのカーブを調整。<br>
         下の「＋ハードル」などから追加できます。<br>
         <b>番号振り</b>：走る順に障害物をタップすると 1,2,3… と番号が付き、区間の直線距離と総距離を自動計算します（同じ障害物を2回タップすれば2度跳び）。番号札はドラッグで位置を動かせます。<br>
+        <b>写真から作成</b>：右上の「📷 写真」から、カメラで撮る／アルバムから選ぶ（複数枚OK）で写真を取り込み、AIが障害物の配置・向き・番号順を読み取ってコース図に起こします（ご自身のAI APIキーの設定が必要。Geminiが無料でおすすめ）。作成後は普通にドラッグで直せて、「元に戻す」で作成前に戻せます。<br>
         <b>拡大</b>：2本指ピンチ、または右下の＋／−。
       </p>
-      <p class="note" style="margin-top:14px">Funstyle コース図エディタ ・ v1</p>
+      <p class="note" style="margin-top:14px">Funstyle コース図エディタ ・ v2（写真から作成）</p>
     </div>
   </div>
 </div>
@@ -427,6 +535,126 @@
         <button class="btn" id="btnPngClose">閉じる</button>
       </div>
       <p class="note">iPhoneでは画像を長押し →「写真に追加」でも保存できます。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 写真から作成 sheet ===== -->
+<div class="overlay hidden" id="photoSheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheetbody">
+      <div class="pshead">
+        <b>📷 写真からコース図</b>
+        <button class="x" id="photoClose" aria-label="閉じる">✕</button>
+      </div>
+      <p class="note" style="margin:0 0 10px">
+        リンクの周りから撮った写真をAIが読み取って、障害物の配置・向きをコース図に起こします。
+        できた図は指でドラッグして直せます。
+      </p>
+
+      <button class="aistatus" id="aiStatus">
+        <span class="dot"></span>
+        <span class="tx"><b id="aiStatusTitle">AI未設定</b><span id="aiStatusSub">タップしてAPIキーを設定</span></span>
+        <span class="go2" id="aiStatusGo">設定</span>
+      </button>
+
+      <div id="photoForm" class="formpart">
+      <h3>写真を選ぶ</h3>
+      <div class="pickrow">
+        <button class="pickbtn" id="btnCam"><span class="em">📷</span>カメラで撮る</button>
+        <button class="pickbtn" id="btnAlbum"><span class="em">🖼️</span>アルバムから選ぶ<small>1枚でも複数枚でもOK</small></button>
+      </div>
+      <div class="thumbs" id="thumbs"></div>
+      <input type="file" id="camInput" accept="image/*" capture="environment" class="hidden">
+      <input type="file" id="albumInput" accept="image/*" multiple class="hidden">
+
+      <h3>リンクサイズ</h3>
+      <div class="ringline">
+        現在の <b id="photoRingSize">20×38m</b> に合わせて配置
+        <button id="btnRingFromPhoto">変更</button>
+      </div>
+      <label class="tgl wide" style="margin:8px 0 0"><input type="checkbox" id="ckRingEst"><span>リンクサイズも写真から推定する</span></label>
+
+      <h3>撮影メモ（任意）</h3>
+      <textarea id="photoMemo" placeholder="例：リンクの南西側から撮影。手前が入口側。番号札なし。" style="min-height:62px; font-family:inherit"></textarea>
+
+      <div class="errbox hidden" id="photoErr">
+        <b id="photoErrTitle"></b>
+        <span id="photoErrBody"></span>
+        <div class="det hidden" id="photoErrDet"></div>
+      </div>
+
+      <button class="go" id="btnAnalyze"><span>✨</span>この写真でコース図を作成</button>
+      </div>
+
+      <div class="resultcard hidden" id="photoResult">
+        <b id="photoResultTitle">配置しました</b>
+        <p id="photoResultBody"></p>
+        <div class="acts">
+          <button id="btnUndoApply">↶ 元に戻す</button>
+          <button class="primary2" id="btnResultClose">閉じる</button>
+        </div>
+        <button class="againlink" id="btnPickAgain">別の写真で作り直す</button>
+      </div>
+
+      <p class="note" style="margin-top:12px">
+        AIの読み取りは推定です。写真が少ない・遠い・斜めからだと位置はずれるので、
+        作成後にドラッグで調整してください。写真は選んだAI提供元にだけ送られます。
+      </p>
+    </div>
+    <div class="loading hidden" id="photoLoading">
+      <div class="spin"></div>
+      <b>写真を解析しています…</b>
+      <span id="photoLoadingSub">AIに問い合わせ中</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== AI設定 sheet ===== -->
+<div class="overlay hidden" id="aiSheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheetbody">
+      <div class="pshead">
+        <b>🔑 AI設定</b>
+        <button class="x" id="aiClose" aria-label="閉じる">✕</button>
+      </div>
+      <p class="note" style="margin:0 0 10px">
+        写真を解析するAIのAPIキーを設定します。ご自身で取得したキーをお使いください（無料枠のあるGeminiがおすすめです）。
+      </p>
+
+      <h3>AI提供元</h3>
+      <select class="aisel" id="aiProvider">
+        <option value="gemini">Google Gemini（おすすめ・無料枠あり）</option>
+        <option value="anthropic">Anthropic Claude</option>
+        <option value="openai">OpenAI（ブラウザからは繋がらない場合あり）</option>
+      </select>
+
+      <h3>モデル</h3>
+      <div class="keyrow">
+        <input type="text" id="aiModel" placeholder="gemini-2.5-flash" autocapitalize="off" autocorrect="off" spellcheck="false">
+      </div>
+      <div class="mchips" id="aiModelChips"></div>
+
+      <h3>APIキー</h3>
+      <div class="keyrow">
+        <input type="password" id="aiKey" placeholder="APIキーを貼り付け" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+        <button class="eye" id="aiEye" aria-label="APIキーを表示">👁</button>
+      </div>
+      <p class="apikeyhelp" id="aiKeyHelp"></p>
+
+      <div class="btnrow" style="margin:12px 0 4px">
+        <button class="btn primary" id="aiSave">保存する</button>
+        <button class="btn" id="aiDel">キーを削除</button>
+      </div>
+      <div class="errbox hidden" id="aiErr"><b></b><span></span></div>
+
+      <div class="security">
+        <span class="lk">🔒</span>
+        <span>APIキーはこの端末のブラウザ内（localStorage）にのみ保存され、写真と一緒に選択したAI提供元のAPIへ直接送信されます。Funstyleのサーバーなどには送られません。<br>この端末を人に貸すときは「キーを削除」で消してください。</span>
+      </div>
+      <p class="note" style="margin-top:12px">Funstyle コース図エディタ ・ 写真から作成（β）</p>
     </div>
   </div>
 </div>
@@ -1511,6 +1739,679 @@ function openPng(){
 }
 
 /* =======================================================
+   写真から作成（AI解析）
+   ======================================================= */
+var AI_STORE_KEY = 'funstyle_course_ai_v1';
+var AI_MAX_PHOTOS = 8;
+var AI_PROVIDERS = {
+  gemini: {
+    label:'Google Gemini', free:'無料枠あり',
+    models:['gemini-2.5-flash','gemini-2.5-pro','gemini-2.0-flash'],
+    keyUrl:'https://aistudio.google.com/apikey',
+    keyHelp:'Google AI Studio（aistudio.google.com/apikey）で無料で取得できます。'
+  },
+  openai: {
+    label:'OpenAI', free:'有料',
+    models:['gpt-4o','gpt-4.1','gpt-5'],
+    keyUrl:'https://platform.openai.com/api-keys',
+    keyHelp:'OpenAI Platform（platform.openai.com/api-keys）で取得できます（従量課金）。<br><b>注意：</b>OpenAIはブラウザからの直接呼び出しを制限しているため、このアプリからは通信できない場合があります（その場合はGeminiかClaudeをお使いください）。'
+  },
+  anthropic: {
+    label:'Anthropic Claude', free:'有料',
+    models:['claude-sonnet-4-20250514','claude-sonnet-4-5-20250929','claude-3-7-sonnet-latest'],
+    keyUrl:'https://console.anthropic.com/settings/keys',
+    keyHelp:'Anthropic Console（console.anthropic.com/settings/keys）で取得できます（従量課金）。'
+  }
+};
+
+var aiCfg = { provider:'gemini', models:{}, keys:{} };
+(function(){
+  Object.keys(AI_PROVIDERS).forEach(function(p){ aiCfg.models[p] = AI_PROVIDERS[p].models[0]; aiCfg.keys[p] = ''; });
+  try {
+    var raw = localStorage.getItem(AI_STORE_KEY);
+    if(raw){
+      var d = JSON.parse(raw) || {};
+      if(d.provider && AI_PROVIDERS[d.provider]) aiCfg.provider = d.provider;
+      if(d.models && typeof d.models === 'object'){
+        Object.keys(AI_PROVIDERS).forEach(function(p){ if(typeof d.models[p] === 'string' && d.models[p]) aiCfg.models[p] = d.models[p]; });
+      }
+      if(d.keys && typeof d.keys === 'object'){
+        Object.keys(AI_PROVIDERS).forEach(function(p){ if(typeof d.keys[p] === 'string') aiCfg.keys[p] = d.keys[p]; });
+      }
+    }
+  } catch(e){ console.warn('AI設定の読み込みに失敗', e); }
+})();
+
+function persistAiCfg(){
+  try { localStorage.setItem(AI_STORE_KEY, JSON.stringify(aiCfg)); }
+  catch(e){ console.warn('AI設定を保存できません', e); }
+}
+
+function aiActiveKey(){ return (aiCfg.keys[aiCfg.provider] || '').trim(); }
+function aiActiveModel(){
+  var m = (aiCfg.models[aiCfg.provider] || '').trim();
+  return m || AI_PROVIDERS[aiCfg.provider].models[0];
+}
+
+function syncAiStatus(){
+  var p = aiCfg.provider, meta = AI_PROVIDERS[p], key = aiActiveKey();
+  var box = $('aiStatus');
+  if(!box) return;
+  if(key){
+    box.classList.add('on');
+    $('aiStatusTitle').textContent = meta.label + ' 設定済み';
+    $('aiStatusSub').textContent = aiActiveModel() + ' ・ キー …' + key.slice(-4);
+    $('aiStatusGo').textContent = '変更';
+  } else {
+    box.classList.remove('on');
+    $('aiStatusTitle').textContent = 'AI未設定';
+    $('aiStatusSub').textContent = 'タップしてAPIキーを設定（Geminiは無料）';
+    $('aiStatusGo').textContent = '設定する';
+  }
+}
+
+/* ---- AI設定シート ---- */
+function renderModelChips(){
+  var box = $('aiModelChips');
+  if(!box) return;
+  box.innerHTML = '';
+  AI_PROVIDERS[aiCfg.provider].models.forEach(function(m){
+    var b = document.createElement('button');
+    b.className = 'mchip';
+    b.type = 'button';
+    b.textContent = m;
+    b.addEventListener('click', function(){ $('aiModel').value = m; });
+    box.appendChild(b);
+  });
+}
+
+function fillAiSheet(){
+  var p = aiCfg.provider, meta = AI_PROVIDERS[p];
+  $('aiProvider').value = p;
+  $('aiModel').value = (aiCfg.models[p] || meta.models[0]);
+  $('aiModel').placeholder = meta.models[0];
+  $('aiKey').value = (aiCfg.keys[p] || '');
+  $('aiKey').type = 'password';
+  $('aiEye').setAttribute('aria-label', 'APIキーを表示');
+  $('aiKeyHelp').innerHTML = meta.keyHelp + '<br><a href="' + meta.keyUrl + '" target="_blank" rel="noopener">キーを取得する → ' + meta.keyUrl.replace(/^https?:\/\//,'') + '</a>';
+  $('aiErr').classList.add('hidden');
+  renderModelChips();
+}
+
+function openAiSheet(){
+  fillAiSheet();
+  $('aiSheet').classList.remove('hidden');
+}
+function closeAiSheet(){ $('aiSheet').classList.add('hidden'); }
+
+function aiSheetError(title, body){
+  var box = $('aiErr');
+  box.querySelector('b').textContent = title;
+  box.querySelector('span').textContent = body || '';
+  box.classList.remove('hidden');
+}
+
+/* ---- 写真の取り込み ---- */
+var photoItems = [];
+
+function readImageFile(file){
+  return new Promise(function(resolve, reject){
+    var fr = new FileReader();
+    fr.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        try {
+          var max = 1400;
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          var k = Math.min(1, max / Math.max(w||1, h||1));
+          var cw = Math.max(1, Math.round(w*k)), ch = Math.max(1, Math.round(h*k));
+          var cv = document.createElement('canvas');
+          cv.width = cw; cv.height = ch;
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          resolve({ dataUrl: cv.toDataURL('image/jpeg', 0.86), w:cw, h:ch });
+        } catch(e){ reject(e); }
+      };
+      img.onerror = function(){ reject(new Error('画像を読み込めませんでした')); };
+      img.src = fr.result;
+    };
+    fr.onerror = function(){ reject(new Error('画像を読み込めませんでした')); };
+    fr.readAsDataURL(file);
+  });
+}
+
+function addPhotoFiles(fileList){
+  var files = Array.prototype.slice.call(fileList || []);
+  if(!files.length) return;
+  var room = AI_MAX_PHOTOS - photoItems.length;
+  if(room <= 0){ toast('写真は最大' + AI_MAX_PHOTOS + '枚までです'); return; }
+  var accepted = 0, failed = 0;
+  var tasks = [];
+  files.slice(0, room).forEach(function(file){
+    if(!/^image\//.test(file.type || '')){ failed++; return; }
+    tasks.push(readImageFile(file).then(function(img){
+      photoItems.push({ dataUrl: img.dataUrl, w: img.w, h: img.h, name: file.name || '' });
+      accepted++;
+    }).catch(function(){ failed++; }));
+  });
+  if(files.length > room) toast('写真は最大' + AI_MAX_PHOTOS + '枚までです');
+  Promise.all(tasks).then(function(){
+    renderThumbs();
+    hidePhotoError();
+    if(accepted && !failed) toast('写真を' + accepted + '枚追加しました');
+    else if(failed && !accepted) showPhotoError('写真を読み込めませんでした', 'HEICなど他形式の場合は「スクリーンショット」かJPEGで試してください。');
+  });
+}
+
+function renderThumbs(){
+  var box = $('thumbs');
+  if(!box) return;
+  box.innerHTML = '';
+  photoItems.forEach(function(item, i){
+    var d = document.createElement('div');
+    d.className = 'thumb';
+    var im = document.createElement('img');
+    im.src = item.dataUrl;
+    im.alt = '写真' + (i+1);
+    d.appendChild(im);
+    var nx = document.createElement('span');
+    nx.className = 'nx'; nx.textContent = (i+1);
+    d.appendChild(nx);
+    var del = document.createElement('button');
+    del.className = 'del'; del.type = 'button';
+    del.setAttribute('aria-label', '写真' + (i+1) + 'を削除');
+    del.textContent = '✕';
+    del.addEventListener('click', function(){
+      photoItems.splice(i, 1);
+      renderThumbs();
+    });
+    d.appendChild(del);
+    box.appendChild(d);
+  });
+  if(photoItems.length && photoItems.length < AI_MAX_PHOTOS){
+    var add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'thumb add';
+    add.innerHTML = '<b>＋</b>追加';
+    add.addEventListener('click', function(){ $('albumInput').click(); });
+    box.appendChild(add);
+  }
+}
+
+/* ---- エラー表示 ---- */
+function showPhotoError(title, body, detail){
+  $('photoErrTitle').textContent = title || 'エラー';
+  $('photoErrBody').textContent = body || '';
+  var det = $('photoErrDet');
+  if(detail){ det.textContent = detail; det.classList.remove('hidden'); }
+  else { det.textContent = ''; det.classList.add('hidden'); }
+  $('photoErr').classList.remove('hidden');
+}
+function hidePhotoError(){ $('photoErr').classList.add('hidden'); }
+
+function aiFail(title, body, detail){
+  var e = new Error(title);
+  e.friendlyTitle = title; e.friendlyBody = body; e.detail = detail || '';
+  return e;
+}
+
+/* ---- プロンプト ---- */
+function buildPrompt(imgCount){
+  var w = S.ring.w, h = S.ring.h;
+  var memoEl = $('photoMemo');
+  var memo = memoEl ? String(memoEl.value || '').trim() : '';
+  return [
+    'あなたは犬のアジリティ競技のコース図を作る専門家です。',
+    '添付は同じリンクを外側から撮影した写真です（' + imgCount + '枚）。障害物の平面配置を読み取り、次のスキーマのJSONだけを返してください。',
+    '',
+    '【出力ルール】',
+    '- 返答はJSONオブジェクト1つだけ。前置き・説明・Markdownのコードフェンス（```）は禁止。',
+    '- 数値はメートル単位の数値（例 3.6）。"3.6"のような文字列にしない。',
+    '- 障害物が1つも判別できなければ obstacles を空配列にし、note に理由を書く。',
+    '- 位置や角度に自信がない障害物があれば、note に短く書く（例："右奥のバーは角度が推定です"）。',
+    '',
+    '【スキーマ】',
+    '{"title":"写真から作成","ring":{"w":' + w + ',"h":' + h + '},"obstacles":[{"id":"o1","type":"hurdle","x":3.6,"y":7.4,"angle":14,"length":1.2},{"id":"o2","type":"tunnel","s":{"x":6.0,"y":21.5},"e":{"x":8.0,"y":26.0},"bend":0.3,"width":0.6}],"sequence":["o1","o2"]}',
+    '',
+    '【座標系】',
+    '- リンクの左下が原点(0,0)。xはリンクの横方向（右へ増える）、yは奥方向（リンクの奥へ増える）。単位はm。',
+    '- 0 <= x <= リンク幅、0 <= y <= リンク奥行 の範囲に必ず収める。',
+    '- angle は東（x軸のプラス方向）を0°とし、上から見て反時計回り（deg）。ハードルなどはバー方向が長辺。',
+    '',
+    '【type（この9種類だけ）】',
+    'hurdle=ハードル（バー幅 length=1.2）, wall=ウォール, aframe=Aフレーム(length 3.7), dogwalk=ドッグウォーク(length 11.2), seesaw=シーソー(length 3.66), tire=タイヤ, slalom=スラローム(count 12, spacing 0.6), longjump=ロングジャンプ, tunnel=トンネル',
+    '- 二重ハードル（スプレッド）も hurdle、ウォールは wall として扱う。',
+    '- tunnel は中心ではなく入口 s と出口 e の座標で表す。bend は s→e の弦の左側への膨らみ（-3〜3m、まっすぐなら0）。',
+    '- slalom は x,y（中央）、angle（ポールが並ぶ向き）、count=12、spacing=0.6。',
+    '- すべての障害物に id（o1,o2,…）を振る。name は任意（"左南ハードル"など短く）。',
+    '',
+    '【読み取りのしかた】',
+    '- 写真は地面の高さから撮っているので遠近で歪む。まずリンクの外周（白線・フェンス・地面の境界・周囲の目印）からリンクの四隅と向きを決め、その中に障害物を置く。',
+    '- 複数枚あるときは同じ障害物を突き合わせて位置を決める。写っていない範囲を推測で埋めず、写っている障害物だけを出す。',
+    '- 障害物の種類と本数を数えることを最優先する（ハードルの本数、トンネルの本数、コンタクト3種など）。',
+    '- コース順の番号札（1,2,3…）が見えていれば、その順に sequence へ id を並べる。見えていなければ sequence は空配列。',
+    '- 隣り合う障害物の直線距離は通常5〜7m、障害物同士は1.5m以上離す。写真から極端に近い/重なる配置になったらその程度に補正する。',
+    '- title は短く（例 "写真から作成 12/5"）。大会名などが分からなければ "写真から作成"。',
+    '',
+    '【このリンク】幅 ' + w + 'm × 奥行 ' + h + 'm',
+    '【写真】' + imgCount + '枚',
+    '【撮影メモ】' + (memo || 'なし')
+  ].join('\n');
+}
+
+/* ---- API呼び出し ---- */
+function dataUrlBase64(dataUrl){
+  var i = String(dataUrl).indexOf(',');
+  return i >= 0 ? String(dataUrl).slice(i+1) : String(dataUrl);
+}
+
+function httpTitle(status){
+  if(status === 400) return 'リクエストが受け付けられませんでした';
+  if(status === 401 || status === 403) return 'APIキーが違う可能性があります';
+  if(status === 404) return 'モデルが見つかりません';
+  if(status === 413) return '写真のサイズが大きすぎます';
+  if(status === 429) return '利用上限に達しました';
+  if(status >= 500) return 'AI提供元でエラーが発生しました';
+  return 'AIへの問い合わせに失敗しました';
+}
+
+function fetchJson(url, opts){
+  var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 120000) : null;
+  if(ctrl) opts.signal = ctrl.signal;
+  return fetch(url, opts).then(function(res){
+    if(timer) clearTimeout(timer);
+    return res.text().then(function(text){
+      var data = null;
+      try { data = JSON.parse(text); } catch(e){}
+      if(!res.ok){
+        var msg = '';
+        if(data && data.error){
+          msg = (typeof data.error === 'string') ? data.error : (data.error.message || '');
+        }
+        if(!msg) msg = String(text || '').slice(0, 400);
+        var title = httpTitle(res.status);
+        if(/api[ _-]?key[^.]{0,40}(not valid|invalid|expired|incorrect)|invalid[^.]{0,20}api[ _-]?key|API_KEY_INVALID/i.test(msg)){
+          title = 'APIキーが正しくないようです';
+        }
+        var err = aiFail(title, msg, 'HTTP ' + res.status);
+        err.status = res.status;
+        throw err;
+      }
+      if(!data) throw aiFail('AIの返答を読めませんでした', 'JSON以外の形式で返ってきました。モデルを変えるか、もう一度お試しください。', String(text||'').slice(0,300));
+      return data;
+    });
+  }, function(err){
+    if(timer) clearTimeout(timer);
+    if(err && err.friendlyTitle) throw err;
+    var aborted = err && (err.name === 'AbortError');
+    throw aiFail(aborted ? 'AIの応答がありません' : '通信できませんでした',
+      aborted ? '時間内に返事がありませんでした。写真の枚数を減らすか、もう一度お試しください。'
+              : 'ネットワークかCORSが原因の可能性があります。電波の良い場所で、まずはGeminiでお試しください。',
+      String(err && err.message || err));
+  });
+}
+
+function callProvider(key, model, prompt, images){
+  var p = aiCfg.provider;
+  if(p === 'gemini'){
+    var parts = [{ text: prompt }];
+    images.forEach(function(img){
+      parts.push({ inline_data: { mime_type:'image/jpeg', data: dataUrlBase64(img.dataUrl) } });
+    });
+    var gurl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+    return fetchJson(gurl, {
+      method:'POST',
+      headers: { 'Content-Type':'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ role:'user', parts: parts }],
+        generationConfig: { temperature: 0.2, responseMimeType: 'application/json', maxOutputTokens: 8192 }
+      })
+    }).then(function(data){
+      var cand = (data.candidates || [])[0];
+      if(!cand){
+        var pf = data.promptFeedback || {};
+        throw aiFail('AIが写真を解析できませんでした',
+          pf.blockReason ? ('写真または指示がブロックされました（' + pf.blockReason + '）') : '応答が空でした。',
+          JSON.stringify(data).slice(0, 400));
+      }
+      var txt = ((cand.content && cand.content.parts) || []).map(function(x){ return x.text || ''; }).join('');
+      if(!txt || !txt.trim()) throw aiFail('AIの応答が空でした', 'モデルを変えるか、もう一度お試しください。');
+      if(cand.finishReason === 'MAX_TOKENS') throw aiFail('AIの返答が途中で切れました', '写真の枚数を減らすか、モデルを変えてお試しください。', 'finishReason: MAX_TOKENS');
+      return txt;
+    });
+  }
+  if(p === 'openai'){
+    var content = [{ type:'text', text: prompt }];
+    images.forEach(function(img){
+      content.push({ type:'image_url', image_url: { url: img.dataUrl, detail:'high' } });
+    });
+    return fetchJson('https://api.openai.com/v1/chat/completions', {
+      method:'POST',
+      headers: { 'Content-Type':'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({
+        model: model,
+        messages: [{ role:'user', content: content }],
+        response_format: { type:'json_object' },
+        max_completion_tokens: 6000
+      })
+    }).then(function(data){
+      var ch = (data.choices || [])[0];
+      if(!ch || !ch.message) throw aiFail('AIの応答が空でした', 'モデルを変えるか、もう一度お試しください。', JSON.stringify(data).slice(0,300));
+      var c = ch.message.content;
+      var txt = Array.isArray(c) ? c.map(function(x){ return x.text || ''; }).join('') : (c || '');
+      if(!txt.trim()) throw aiFail('AIの応答が空でした', 'モデルを変えるか、もう一度お試しください。');
+      if(ch.finish_reason === 'length') throw aiFail('AIの返答が途中で切れました', '写真の枚数を減らすか、モデルを変えてお試しください。');
+      return txt;
+    });
+  }
+  /* anthropic */
+  var acontent = images.map(function(img){
+    return { type:'image', source: { type:'base64', media_type:'image/jpeg', data: dataUrlBase64(img.dataUrl) } };
+  });
+  acontent.push({ type:'text', text: prompt });
+  return fetchJson('https://api.anthropic.com/v1/messages', {
+    method:'POST',
+    headers: {
+      'Content-Type':'application/json',
+      'x-api-key': key,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: model,
+      max_tokens: 5000,
+      messages: [{ role:'user', content: acontent }]
+    })
+  }).then(function(data){
+    var txt = (data.content || []).filter(function(x){ return x.type === 'text'; }).map(function(x){ return x.text || ''; }).join('');
+    if(!txt.trim()) throw aiFail('AIの応答が空でした', 'モデルを変えるか、もう一度お試しください。', JSON.stringify(data).slice(0,300));
+    if(data.stop_reason === 'max_tokens') throw aiFail('AIの返答が途中で切れました', '写真の枚数を減らすか、モデルを変えてお試しください。');
+    return txt;
+  });
+}
+
+/* ---- 返ってきたJSONの解釈 ---- */
+function parseCourseJson(text){
+  var t = String(text || '').trim();
+  if(!t) throw aiFail('AIの応答が空でした', 'もう一度お試しください。');
+  t = t.replace(/^```[a-zA-Z]*\s*/, '').replace(/```\s*$/, '').trim();
+  var a = t.indexOf('{'), b = t.lastIndexOf('}');
+  var ar = t.indexOf('['), br = t.lastIndexOf(']');
+  if((a < 0 || b <= a) && ar >= 0 && br > ar){
+    try { return { obstacles: JSON.parse(t.slice(ar, br+1)) }; } catch(e){}
+  }
+  if(a < 0 || b <= a) throw aiFail('コース図のJSONが返ってきませんでした', 'AIがJSON以外の文章を返しました。もう一度お試しください。', t.slice(0, 400));
+  var body = t.slice(a, b+1);
+  try { return JSON.parse(body); }
+  catch(e){
+    try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1')); }
+    catch(e2){ throw aiFail('AIの返答JSONが壊れていました', 'もう一度お試しください。直らなければモデルを変えてみてください。', String(e.message || e) + '\n' + body.slice(0, 300)); }
+  }
+}
+
+var TYPE_MAP = {};
+(function(){
+  function k(s){ return String(s == null ? '' : s).toLowerCase().replace(/[\s_\-（）()［］\[\]]/g, ''); }
+  var src = {
+    hurdle:['hurdle','hurdles','jump','bar','hurdlesingle','singlehurdle','spread','spreadhurdle','hurdlespread','ハードル','バー','一重ハードル','二重ハードル','スプレッドハードル'],
+    wall:['wall','ウォール'],
+    aframe:['aframe','aフレーム','Ａフレーム','aframeobstacle'],
+    dogwalk:['dogwalk','ドッグウォーク','ドッグウオーク'],
+    seesaw:['seesaw','シーソー'],
+    tire:['tire','tyre','hoop','タイヤ','リング'],
+    slalom:['slalom','weave','weavepoles','スラローム'],
+    longjump:['longjump','ロングジャンプ'],
+    tunnel:['tunnel','pipe','トンネル']
+  };
+  Object.keys(src).forEach(function(type){
+    src[type].forEach(function(alias){ TYPE_MAP[k(alias)] = type; });
+  });
+})();
+
+var LEN_RANGE = {
+  hurdle:[1.0, 1.5], wall:[1.2, 1.4], aframe:[2.5, 4.5], dogwalk:[6, 13],
+  seesaw:[3.0, 4.2], longjump:[1.0, 2.4]
+};
+
+function buildCourseFromAI(obj){
+  if(!obj || typeof obj !== 'object') throw aiFail('AIの返答を読めませんでした', 'もう一度お試しください。');
+  if(!Array.isArray(obj.obstacles) && obj.course && Array.isArray(obj.course.obstacles)) obj = obj.course;
+  if(!Array.isArray(obj.obstacles) && obj.data && Array.isArray(obj.data.obstacles)) obj = obj.data;
+  var estRing = !!($('ckRingEst') && $('ckRingEst').checked);
+  var w = S.ring.w, h = S.ring.h;
+  if(estRing && obj.ring){
+    var rw = parseFloat(obj.ring.w), rh = parseFloat(obj.ring.h);
+    if(isFinite(rw) && isFinite(rh) && rw >= 8 && rh >= 8){
+      w = clamp(Math.round(rw), 8, 60);
+      h = clamp(Math.round(rh), 8, 80);
+    }
+  }
+  var rawList = Array.isArray(obj.obstacles) ? obj.obstacles.slice(0, 40) : [];
+  if(!rawList.length){
+    throw aiFail('障害物を読み取れませんでした',
+      obj.note ? String(obj.note).slice(0, 200) : '写真にリンク全体が写っているか確認して、もう一度お試しください。',
+      JSON.stringify(obj).slice(0, 400));
+  }
+
+  var out = [], byRawId = {}, byIndex = [];
+  rawList.forEach(function(raw, i){
+    if(!raw || typeof raw !== 'object') return;
+    var type = TYPE_MAP[String(raw.type || raw.kind || raw.name || '').toLowerCase().replace(/[\s_\-（）()]/g, '')] || 'hurdle';
+    var d = defaultParams(type);
+    var id = 'o' + (out.length + 1);
+    var nx = isFinite(parseFloat(raw.x)) ? parseFloat(raw.x) : w/2;
+    var ny = isFinite(parseFloat(raw.y)) ? parseFloat(raw.y) : h/2;
+    var o = { id:id, type:type, name:'' };
+    if(type === 'tunnel'){
+      var s = raw.s || raw.start, e = raw.e || raw.end;
+      var sx, syv, ex, eyv;
+      if(s && e && isFinite(parseFloat(s.x)) && isFinite(parseFloat(s.y)) && isFinite(parseFloat(e.x)) && isFinite(parseFloat(e.y))){
+        sx = parseFloat(s.x); syv = parseFloat(s.y); ex = parseFloat(e.x); eyv = parseFloat(e.y);
+      } else {
+        var ang = isFinite(parseFloat(raw.angle)) ? parseFloat(raw.angle) : 0;
+        var L = clamp(isFinite(parseFloat(raw.length)) ? parseFloat(raw.length) : 3, 1, 10);
+        var dir = dirOf(ang);
+        sx = nx - dir.x*L/2; syv = ny - dir.y*L/2; ex = nx + dir.x*L/2; eyv = ny + dir.y*L/2;
+      }
+      o.s = { x: clamp(sx, 0, w), y: clamp(syv, 0, h) };
+      o.e = { x: clamp(ex, 0, w), y: clamp(eyv, 0, h) };
+      o.bend = clamp(isFinite(parseFloat(raw.bend)) ? parseFloat(raw.bend) : 0, -3, 3);
+      o.width = clamp(isFinite(parseFloat(raw.width)) ? parseFloat(raw.width) : 0.6, 0.5, 0.9);
+      o.x = (o.s.x + o.e.x)/2; o.y = (o.s.y + o.e.y)/2;
+      nx = o.x; ny = o.y;
+    } else {
+      o.x = clamp(nx, 0, w); o.y = clamp(ny, 0, h);
+      var angle = isFinite(parseFloat(raw.angle)) ? parseFloat(raw.angle) : 0;
+      while(angle > 180) angle -= 360;
+      while(angle <= -180) angle += 360;
+      o.angle = Math.round(angle*10)/10;
+      var lr = LEN_RANGE[type];
+      var len = isFinite(parseFloat(raw.length)) ? parseFloat(raw.length) : d.length;
+      o.length = lr ? clamp(len, lr[0], lr[1]) : len;
+      if(d.width != null){ o.width = clamp(isFinite(parseFloat(raw.width)) ? parseFloat(raw.width) : d.width, 0.2, 2); }
+      if(type === 'slalom'){
+        o.count = clamp(Math.round(isFinite(parseFloat(raw.count)) ? parseFloat(raw.count) : 12), 6, 14);
+        o.spacing = clamp(isFinite(parseFloat(raw.spacing)) ? parseFloat(raw.spacing) : 0.6, 0.45, 0.7);
+        o.angle = isFinite(parseFloat(raw.angle)) ? o.angle : 90;
+      }
+    }
+    var nm = (typeof raw.name === 'string') ? raw.name.trim().slice(0, 20) : '';
+    o.name = nm || (TYPE_LABEL[type] + ' ' + id.slice(1));
+    out.push(o);
+    byIndex.push(id);
+    if(raw.id != null) byRawId[String(raw.id)] = id;
+  });
+  if(!out.length) throw aiFail('障害物を読み取れませんでした', 'もう一度お試しください。');
+
+  /* コース順 */
+  var seqRaw = Array.isArray(obj.sequence) ? obj.sequence.slice()
+            : (Array.isArray(obj.courseOrder) ? obj.courseOrder.slice() : []);
+  var seq = [];
+  function resolve(v){
+    if(v == null) return null;
+    if(typeof v === 'number' && isFinite(v)) return byIndex[Math.round(v) - 1] || null;
+    var s = String(v).trim();
+    if(byRawId[s]) return byRawId[s];
+    if(/^\d+$/.test(s)) return byIndex[Number(s) - 1] || null;
+    return null;
+  }
+  seqRaw.forEach(function(v){
+    var id = resolve(v);
+    if(!id && v && typeof v === 'object'){
+      id = resolve(v.id != null ? v.id : (v.index != null ? v.index : v.order));
+    }
+    if(id) seq.push(id);
+  });
+  if(!seq.length){
+    var numbered = [];
+    rawList.forEach(function(raw, i){
+      if(!raw || typeof raw !== 'object') return;
+      var n = raw.number != null ? raw.number : (raw.order != null ? raw.order : null);
+      if(n != null && isFinite(parseFloat(n)) && byIndex[i]) numbered.push({ n: parseFloat(n), id: byIndex[i] });
+    });
+    numbered.sort(function(a,b){ return a.n - b.n; });
+    seq = numbered.map(function(x){ return x.id; });
+  }
+
+  var title = (typeof obj.title === 'string' && obj.title.trim()) ? obj.title.trim().slice(0, 40)
+            : ('写真から作成 ' + (new Date().getMonth()+1) + '/' + new Date().getDate());
+  return { title: title, ring: { w:w, h:h }, obstacles: out, sequence: seq,
+           note: (typeof obj.note === 'string' ? obj.note.trim().slice(0, 300) : '') };
+}
+
+/* ---- 適用・元に戻す ---- */
+var prevCourseState = null;
+var lastAppliedSummary = '';
+function snapshotCourse(){
+  return JSON.parse(JSON.stringify({
+    title:S.title, ring:S.ring, obstacles:S.obstacles, sequence:S.sequence,
+    labelOffsets:S.labelOffsets, snap:S.snap, showPath:S.showPath, showNumbers:S.showNumbers
+  }));
+}
+
+function applyAiCourse(course){
+  var had = S.obstacles.length;
+  if(had && !confirm('今のコース（' + had + '個）を、写真から作ったコース（' + course.obstacles.length + '個）で置き換えます。\n（「元に戻す」で戻せます）')) return false;
+  prevCourseState = snapshotCourse();
+  S = normalize(course);
+  S.selectedId = null;
+  view.cx = null; view.cy = null; view.zoom = 1;
+  save(); render(); syncRingUI();
+  return true;
+}
+
+function undoAiCourse(){
+  if(!prevCourseState){ toast('戻せるコースがありません'); return; }
+  S = normalize(JSON.parse(JSON.stringify(prevCourseState)));
+  prevCourseState = null;
+  lastAppliedSummary = '';
+  S.selectedId = null;
+  view.cx = null; view.cy = null; view.zoom = 1;
+  save(); render(); syncRingUI();
+  $('photoResult').classList.add('hidden');
+  setPhotoDone(false);
+  toast('適用前のコースに戻しました');
+}
+
+/* ---- 解析の実行 ---- */
+function setPhotoLoading(on, sub){
+  var el = $('photoLoading');
+  if(on){
+    $('photoLoadingSub').textContent = sub || 'AIに問い合わせ中';
+    el.classList.remove('hidden');
+    $('btnAnalyze').disabled = true;
+  } else {
+    el.classList.add('hidden');
+    $('btnAnalyze').disabled = false;
+  }
+}
+
+function analyzePhotos(){
+  hidePhotoError();
+  $('photoResult').classList.add('hidden');
+  if(!photoItems.length){
+    showPhotoError('写真がまだ選ばれていません', '「カメラで撮る」か「アルバムから選ぶ」で写真を追加してください。');
+    return;
+  }
+  var key = aiActiveKey();
+  if(!key){
+    openAiSheet();
+    aiSheetError('APIキーが未設定です', '下の欄にキーを貼り付けて「保存する」を押すと、写真の解析ができます。まずは無料のGeminiがおすすめです。');
+    return;
+  }
+  var meta = AI_PROVIDERS[aiCfg.provider];
+  setPhotoLoading(true, meta.label + '（' + aiActiveModel() + '）に写真' + photoItems.length + '枚を送信中…');
+  var prompt = buildPrompt(photoItems.length);
+  callProvider(key, aiActiveModel(), prompt, photoItems).then(function(text){
+    $('photoLoadingSub').textContent = '返ってきたコース配置を読み取っています…';
+    var obj = parseCourseJson(text);
+    var course = buildCourseFromAI(obj);
+    setPhotoLoading(false);
+    if(!applyAiCourse(course)) return;
+    var st = stats();
+    lastAppliedSummary = 'リンク ' + course.ring.w + '×' + course.ring.h + 'm ・ 障害物 ' + course.obstacles.length +
+      '個 ・ 番号 ' + st.numbers + '個 ・ 総距離 ' + st.total.toFixed(1) + 'm。';
+    if(course.note) lastAppliedSummary += '\n※ ' + course.note;
+    $('photoResultTitle').textContent = 'コース図に ' + course.obstacles.length + '個の障害物を配置しました';
+    $('photoResultBody').textContent = lastAppliedSummary + '\nずれている所は図面でドラッグして直せます。';
+    $('photoResult').classList.remove('hidden');
+    setPhotoDone(true);
+    try {
+      var bodyEl = $('photoSheet').querySelector('.sheetbody');
+      if(bodyEl) bodyEl.scrollTop = 0;
+    } catch(e){}
+  }).catch(function(err){
+    console.warn('photo analysis failed', err);
+    setPhotoLoading(false);
+    var body = err.friendlyBody || 'もう一度お試しください。';
+    var title = err.friendlyTitle || '解析に失敗しました';
+    if(/APIキー/.test(title)) body += '\nAI設定を開いて、キーを貼り直してください（コピー漏れ・前後の空白・別サービスのキーでないか）。';
+    else if(err.status === 429) body += '\n無料枠の上限か、短時間の連続実行が原因の場合があります。時間をおくか、モデルを変えてみてください。';
+    else if(/通信/.test(title)){
+      body = aiCfg.provider === 'openai'
+        ? 'OpenAIはブラウザからの直接アクセスを許可していないため、この端末からは呼び出せません。AI設定で「Google Gemini」か「Anthropic Claude」に切り替えてください。'
+        : body + '\nWi-Fiかモバイル通信を確認してください。ブラウザから直接呼べない提供元（CORS）の場合は、Geminiでお試しください。';
+    }
+    showPhotoError(title, body, err.detail || '');
+    var box = $('photoErr');
+    if(box && box.scrollIntoView) box.scrollIntoView({ block:'center', behavior:'smooth' });
+  });
+}
+
+/* ---- シートの開閉 ---- */
+function setPhotoDone(on){
+  var f = $('photoForm');
+  if(f) f.classList.toggle('done-hide', !!on);
+}
+
+function openPhotoSheet(){
+  renderThumbs();
+  hidePhotoError();
+  if(prevCourseState && lastAppliedSummary){
+    $('photoResultTitle').textContent = '写真から作ったコースを表示中';
+    $('photoResultBody').textContent = lastAppliedSummary + '\n写真から作り直すか、ずれていたら「元に戻す」で作成前のコースに戻せます。';
+    $('photoResult').classList.remove('hidden');
+    setPhotoDone(true);
+  } else {
+    $('photoResult').classList.add('hidden');
+    setPhotoDone(false);
+  }
+  $('photoMemo').value = '';
+  $('photoRingSize').textContent = S.ring.w + '×' + S.ring.h + 'm';
+  syncAiStatus();
+  $('photoSheet').classList.remove('hidden');
+}
+function closePhotoSheet(){
+  if($('photoLoading') && !$('photoLoading').classList.contains('hidden')){
+    toast('解析中です。少しお待ちください…');
+    return;
+  }
+  $('photoSheet').classList.add('hidden');
+}
+
+/* =======================================================
    初期化・イベント
    ======================================================= */
 function bind(){
@@ -1694,6 +2595,74 @@ function bind(){
     fr.readAsText(file);
   });
 
+  /* 写真から作成 */
+  var photoSheet = $('photoSheet');
+  $('btnPhoto').addEventListener('click', openPhotoSheet);
+  $('btnPhoto2').addEventListener('click', function(){ menu.classList.add('hidden'); setTimeout(openPhotoSheet, 120); });
+  $('photoClose').addEventListener('click', closePhotoSheet);
+  photoSheet.addEventListener('click', function(e){ if(e.target === photoSheet) closePhotoSheet(); });
+  $('aiStatus').addEventListener('click', openAiSheet);
+  $('btnCam').addEventListener('click', function(){ $('camInput').click(); });
+  $('btnAlbum').addEventListener('click', function(){ $('albumInput').click(); });
+  $('camInput').addEventListener('change', function(){ addPhotoFiles(this.files); this.value = ''; });
+  $('albumInput').addEventListener('change', function(){ addPhotoFiles(this.files); this.value = ''; });
+  $('btnRingFromPhoto').addEventListener('click', function(){
+    closePhotoSheet();
+    setTimeout(openRing, 170);
+  });
+  $('btnAnalyze').addEventListener('click', analyzePhotos);
+  $('btnUndoApply').addEventListener('click', undoAiCourse);
+  $('btnResultClose').addEventListener('click', closePhotoSheet);
+  $('btnPickAgain').addEventListener('click', function(){
+    photoItems.length = 0;
+    renderThumbs();
+    hidePhotoError();
+    $('photoResult').classList.add('hidden');
+    setPhotoDone(false);
+    var bodyEl = $('photoSheet').querySelector('.sheetbody');
+    if(bodyEl) bodyEl.scrollTop = 0;
+  });
+  $('ckRingEst').addEventListener('change', function(){ /* 次回の解析から反映 */ });
+
+  /* AI設定シート */
+  var aiSheet = $('aiSheet');
+  $('aiClose').addEventListener('click', closeAiSheet);
+  aiSheet.addEventListener('click', function(e){ if(e.target === aiSheet) closeAiSheet(); });
+  $('aiProvider').addEventListener('change', function(){
+    if(!AI_PROVIDERS[this.value]) return;
+    aiCfg.provider = this.value;
+    persistAiCfg();
+    fillAiSheet();
+    $('aiModel').focus();
+  });
+  $('aiEye').addEventListener('click', function(){
+    var k = $('aiKey');
+    if(k.type === 'password'){ k.type = 'text'; this.textContent = '🙈'; this.setAttribute('aria-label', 'APIキーを隠す'); }
+    else { k.type = 'password'; this.textContent = '👁'; this.setAttribute('aria-label', 'APIキーを表示'); }
+  });
+  $('aiKey').addEventListener('input', function(){ $('aiErr').classList.add('hidden'); });
+  $('aiSave').addEventListener('click', function(){
+    var p = $('aiProvider').value;
+    if(!AI_PROVIDERS[p]) return;
+    aiCfg.provider = p;
+    aiCfg.models[p] = ($('aiModel').value || '').trim() || AI_PROVIDERS[p].models[0];
+    aiCfg.keys[p] = ($('aiKey').value || '').trim();
+    persistAiCfg();
+    syncAiStatus();
+    closeAiSheet();
+    toast(!aiCfg.keys[p] ? 'モデルを保存しました（キーは未入力）'
+          : (AI_PROVIDERS[p].label + ' の設定を保存しました'));
+  });
+  $('aiDel').addEventListener('click', function(){
+    var p = $('aiProvider').value;
+    if(!aiCfg.keys[p]){ toast('この提供元のキーは保存されていません'); return; }
+    aiCfg.keys[p] = '';
+    persistAiCfg();
+    $('aiKey').value = '';
+    syncAiStatus();
+    toast('APIキーを削除しました');
+  });
+
   /* PNG */
   var pngSheet = $('pngSheet');
   $('btnPng').addEventListener('click', openPng);
@@ -1730,6 +2699,7 @@ function bind(){
 loadCourse();
 buildAddButtons();
 bind();
+syncAiStatus();
 setMode('edit');
 $('ckPath').checked = S.showPath;
 render();

@@ -742,7 +742,7 @@ function cardOffset(o){
   var d = dirOf(ang);
   var n1 = { x:d.y, y:-d.x }, n2 = { x:-d.y, y:d.x };
   var a = anchor(o), e = ext(o);
-  var dist = e.hy + 0.95;
+  var dist = Math.max(e.hy + 0.95, 1.15);
   var p1 = { x:a.x + n1.x*dist, y:a.y + n1.y*dist };
   var p2 = { x:a.x + n2.x*dist, y:a.y + n2.y*dist };
   var m = 0.75;
@@ -778,9 +778,9 @@ function cardsSvg(){
     x = a.x + base.x + (off.dx||0);
     y = a.y + base.y + (off.dy||0);
     label = nums.join(',');
-    fs = 0.72;
-    wd = Math.max(1.05, label.length*fs*0.60 + 0.44);
-    ht = 0.98;
+    fs = 0.70;
+    wd = Math.max(1.02, label.length*fs*0.60 + 0.40);
+    ht = 0.92;
     out += '<g data-card="'+id+'" style="cursor:move">' +
       '<rect x="'+f(x-wd/2)+'" y="'+f(sy(y)-ht/2)+'" width="'+f(wd)+'" height="'+f(ht)+'" rx="0.24" fill="#fff" stroke="'+C.border+'" stroke-width="0.075"/>' +
       '<text x="'+f(x)+'" y="'+f(sy(y)+fs*0.34)+'" font-size="'+f(fs)+'" fill="#0B4B5C" text-anchor="middle" font-weight="700">'+esc(label)+'</text>' +
@@ -863,7 +863,7 @@ function viewBoxSize(){
 }
 
 function buildContent(pxPerM, isExport){
-  var hitPad = Math.max(0.34, 18/Math.max(pxPerM, 4));
+  var hitPad = Math.max(0.22, Math.min(18/Math.max(pxPerM, 4), 0.6));
   var out = '';
   out += '<g font-family="'+FONT+'">';
   out += frameSvg();
@@ -889,7 +889,7 @@ function render(){
   if(drag) return;
   var st = stage.getBoundingClientRect();
   var pxPerM = (st.width || 390) / vb.vw;
-  lastHitPad = Math.max(0.34, 18/Math.max(pxPerM, 4));
+  lastHitPad = Math.max(0.22, Math.min(18/Math.max(pxPerM, 4), 0.6));
   var content = buildContent(pxPerM, false);
   var doc = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">' + content + '</svg>', 'image/svg+xml');
   if(doc.querySelector('parsererror')){ console.warn('SVG parse error'); }

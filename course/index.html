@@ -388,6 +388,7 @@ var drag = null;
 var pinchStart = null;
 var pointers = new Map();
 var rafPending = false;
+var lastHitPad = 0.5;
 
 function rad(d){ return d * D2R; }
 function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
@@ -710,7 +711,7 @@ function tunnelSvg(o){
   return s;
 }
 
-function obstacleSvg(o, hitPad, isExport){
+function obstacleInner(o, hitPad){
   var inner = '', i;
   if(o.type === 'tunnel'){
     inner = tunnelSvg(o);
@@ -723,7 +724,11 @@ function obstacleSvg(o, hitPad, isExport){
       '<g transform="'+tr+'"><rect x="'+f(-e.hx-hitPad)+'" y="'+f(-e.hy-hitPad)+'" width="'+f(2*(e.hx+hitPad))+
       '" height="'+f(2*(e.hy+hitPad))+'" fill="transparent" pointer-events="all"/></g>';
   }
-  return '<g data-oid="'+o.id+'">'+inner+'</g>';
+  return inner;
+}
+
+function obstacleSvg(o, hitPad){
+  return '<g data-oid="'+o.id+'">'+obstacleInner(o, hitPad)+'</g>';
 }
 
 /* =======================================================
@@ -828,7 +833,7 @@ function selectionSvg(pxPerM){
     });
   } else {
     var e = ext(o), tr = 'translate('+f(o.x)+','+f(sy(o.y))+') rotate('+f(-(o.angle||0))+')';
-    out += '<g transform="'+tr+'">' +
+    out += '<g data-sel="1" transform="'+tr+'">' +
       '<rect x="'+f(-e.hx-0.18)+'" y="'+f(-e.hy-0.18)+'" width="'+f(2*e.hx+0.36)+'" height="'+f(2*e.hy+0.36)+
       '" fill="none" stroke="'+C.accent+'" stroke-width="0.11" stroke-dasharray="0.34 0.22"/>' +
       '<line x1="'+f(e.hx+0.12)+'" y1="0" x2="'+f(e.hx+0.85)+'" y2="0" stroke="'+C.accent+'" stroke-width="0.07" stroke-dasharray="0.18 0.12"/>' +
@@ -848,7 +853,7 @@ function viewBoxSize(){
   var aspect = Math.max(0.15, (st.width||390) / (st.height||600));
   var vw, vh;
   if(W/H > aspect){ vw = W; vh = W/aspect; } else { vh = H; vw = H*aspect; }
-  return { vw: vw/view.zoom, vh: vh/view.zoom };
+  return { vw: (vw/view.zoom)*1.035, vh: (vh/view.zoom)*1.035 };
 }
 
 function buildContent(pxPerM, isExport){
@@ -856,7 +861,7 @@ function buildContent(pxPerM, isExport){
   var out = '';
   out += '<g font-family="'+FONT+'">';
   out += frameSvg();
-  S.obstacles.forEach(function(o){ out += obstacleSvg(o, hitPad, isExport); });
+  S.obstacles.forEach(function(o){ out += obstacleSvg(o, hitPad); });
   out += pathSvg();
   out += cardsSvg();
   if(!isExport) out += selectionSvg(pxPerM);
@@ -864,13 +869,21 @@ function buildContent(pxPerM, isExport){
   return out;
 }
 
-function render(){
+function syncViewBox(){
   if(view.cx == null){ view.cx = S.ring.w/2; view.cy = S.ring.h/2; }
-  var st = stage.getBoundingClientRect();
   var vb = viewBoxSize();
   svgEl.setAttribute('viewBox', f(view.cx - vb.vw/2) + ' ' + f(view.cy - vb.vh/2) + ' ' + f(vb.vw) + ' ' + f(vb.vh));
   svgEl.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  return vb;
+}
+
+function render(){
+  var vb = syncViewBox();
+  /* ジェスチャ中はDOMを作り変えない（iOS Safari でタッチが途切れるのを避ける） */
+  if(drag) return;
+  var st = stage.getBoundingClientRect();
   var pxPerM = (st.width || 390) / vb.vw;
+  lastHitPad = Math.max(0.34, 18/Math.max(pxPerM, 4));
   var content = buildContent(pxPerM, false);
   var doc = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">' + content + '</svg>', 'image/svg+xml');
   if(doc.querySelector('parsererror')){ console.warn('SVG parse error'); }
@@ -1071,7 +1084,8 @@ function onDown(ev){
   if(cardEl){
     var cid = cardEl.getAttribute('data-card');
     ev.preventDefault();
-    drag = { kind:'card', id:cid, start:m };
+    var oo = S.labelOffsets[cid] || { dx:0, dy:0 };
+    drag = { kind:'card', id:cid, start:m, origOff:{ dx:oo.dx||0, dy:oo.dy||0 } };
     return;
   }
   if(obEl){
@@ -1084,7 +1098,7 @@ function onDown(ev){
     var ob = getObstacle(id);
     ev.preventDefault();
     drag = { kind:'move', id:id, start:m, orig:JSON.parse(JSON.stringify(ob)) };
-    render();
+    /* ジェスチャ中にDOMを作り変えない（タッチが途切れるのを避ける） */
     return;
   }
   /* 背景 */
@@ -1136,13 +1150,71 @@ function onMove(ev){
       o.bend = round(clamp(bend, -3, 3), 2);
     }
   } else if(drag.kind === 'card'){
-    var off = S.labelOffsets[drag.id] || { dx:0, dy:0 };
     var base = cardOffset(o);
     var a = anchor(o);
     var defX = a.x + base.x, defY = a.y + base.y;
-    S.labelOffsets[drag.id] = { dx: round(m.x - defX, 1), dy: round(m.y - defY, 1) };
+    var no = { dx: round(m.x - defX, 1), dy: round(m.y - defY, 1) };
+    S.labelOffsets[drag.id] = no;
+    var cg = svgEl.querySelector('[data-card="' + drag.id + '"]');
+    if(cg) cg.setAttribute('transform', 'translate(' + f(no.dx - drag.origOff.dx) + ',' + f(-(no.dy - drag.origOff.dy)) + ')');
   }
-  scheduleRender();
+  liveUpdate(drag, o, m);
+}
+
+/* ---- ジェスチャ中の描画（要素を作り直さない） ---- */
+function svgGroupFor(id){
+  return svgEl.querySelector('[data-oid="' + id + '"]');
+}
+
+function liveUpdate(d, o, m){
+  if(!o) return;
+  if(d.kind === 'move'){
+    var dx = o.x - d.orig.x, dy = o.y - d.orig.y;
+    if(o.type === 'tunnel'){ dx = o.s.x - d.orig.s.x; dy = o.s.y - d.orig.s.y; }
+    var g = svgGroupFor(o.id);
+    if(g) g.setAttribute('transform', 'translate(' + f(dx) + ',' + f(-dy) + ')');
+    var card = svgEl.querySelector('[data-card="' + o.id + '"]');
+    if(card) card.setAttribute('transform', 'translate(' + f(dx) + ',' + f(-dy) + ')');
+    return;
+  }
+  if(d.kind === 'handle'){
+    if(d.h === 'rot'){
+      var tr = 'translate('+f(o.x)+','+f(sy(o.y))+') rotate('+f(-(o.angle||0))+')';
+      var gs = svgGroupFor(o.id);
+      if(gs){
+        for(var i=0;i<gs.children.length;i++) gs.children[i].setAttribute('transform', tr);
+      }
+      var sel = svgEl.querySelector('[data-sel]');
+      if(sel) sel.setAttribute('transform', tr);
+      return;
+    }
+    /* トンネルのハンドル：形が変わるので中身だけ作り直す（ハンドルは別レイヤなので残る） */
+    var gt = svgGroupFor(o.id);
+    if(gt) setInner(gt, obstacleInner(o, lastHitPad));
+    var m2 = tunnelMid(o);
+    setHandle('ts', o.s.x, o.s.y);
+    setHandle('te', o.e.x, o.e.y);
+    setHandle('tb', m2.x, m2.y);
+  }
+}
+
+function setInner(el, html){
+  var doc = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">' + html + '</svg>', 'image/svg+xml');
+  while(el.firstChild) el.removeChild(el.firstChild);
+  var nodes = doc.documentElement.childNodes;
+  for(var i=0;i<nodes.length;i++) el.appendChild(document.importNode(nodes[i], true));
+}
+
+function setHandle(k, x, y){
+  var el = svgEl.querySelector('[data-handle="' + k + '"]');
+  if(!el) return;
+  el.setAttribute('cx', f(x));
+  el.setAttribute('cy', f(sy(y)));
+}
+
+function liveCard(id, dx, dy){
+  var el = svgEl.querySelector('[data-card="' + id + '"]');
+  if(el) el.setAttribute('transform', 'translate(' + f(dx) + ',' + f(-dy) + ')');
 }
 
 function onUp(ev){

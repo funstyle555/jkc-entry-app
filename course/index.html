@@ -809,7 +809,7 @@ function defaultCourse(){
   return normalize({ title:'新しいコース', ring:{w:30,h:40}, obstacles:[], sequence:[] });
 }
 
-/* 保存内容が日記の初期サンプル（小平尾町リンク・未編集）のままかどうか */
+/* 保存内容が旧版の初期サンプル（小平尾町リンク・未編集）のままかどうか */
 function isUntouchedSample(d){
   var presets = window.COURSE_PRESETS || {};
   var p = presets.kobirao_20261128;
@@ -845,7 +845,7 @@ function loadCourse(){
   } catch(e){ console.warn(e); }
 
   if(d){
-    /* 初期サンプルが未編集のまま残っている端末は、1回だけ新しい初期状態（30×40m・0個）に切り替他 */
+    /* 初期サンプルが未編集のまま残っている端末は、1回だけ新しい初期状態（30×40m・0個）に切り替えます */
     var migrated = false;
     try { migrated = localStorage.getItem(SAMPLE_RESET_KEY) === '1'; } catch(e){}
     if(!migrated){

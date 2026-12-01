@@ -2,7 +2,18 @@
 
 JKCアジリティー競技会の出陳申込書PDFを、スマホのブラウザで自動作成する試作アプリです。
 
-公開ページ: https://funstyle555.github.io/jkc-entry-app/
+## 公開場所とURL（2026-12-01 ポータル化）
+
+| ページ | URL | 中身 |
+| --- | --- | --- |
+| トップ（ツール一覧） | https://funstyle555.github.io/jkc-entry-app/ | 2つのアプリへの入口とアップデート履歴 |
+| 競技会申込書メーカー | https://funstyle555.github.io/jkc-entry-app/entry/ | この文書のアプリ本体 |
+| コース図作成 | https://funstyle555.github.io/jkc-entry-app/course/ | コース図エディタ（別リポジトリで管理） |
+
+- `main` ブランチ: `index.html` がアプリ本体（ビルド成果物）、`landing/index.html` がトップページ。`gh-pages` へは `index.html` → `entry/index.html`、`landing/index.html` → `index.html` として置きます
+- トップは `#import=…` のURLや `?stats=…` のURLで開かれたとき、`/entry/` へハッシュ・クエリをそのまま引き継ぎます（以前のバックアップURLや専用URLがそのまま使えます）
+- `localStorage` はオリジン共通なので、`/entry/` と `/course/` で同じキー（`funstyle_course_ai_v1` など）を共有します
+- 両アプリのヘッダー・メニューに「🏠 トップへ」を置いています
 
 ## 対応している大会（2026年11月26日時点でアプリに入れている大会）
 
@@ -75,8 +86,10 @@ const VENUES = {
 
 ## 専用URL（ワンタップ読み込み）
 
-`https://funstyle555.github.io/jkc-entry-app/#import=<Base64URL(UTF-8 JSON)>` の形のURLを開くと、
+`https://funstyle555.github.io/jkc-entry-app/entry/#import=<Base64URL(UTF-8 JSON)>` の形のURLを開くと、
 登録済みの犬・出陳者・指導手・申込責任者の内容がその端末のブラウザ（localStorage）に自動で保存されます。
+
+- 以前の `https://funstyle555.github.io/jkc-entry-app/#import=…` のURLも、トップが `/entry/` へ引き継ぐのでそのまま使えます
 
 - 読み込むと「登録情報（○頭分）を読み込みました」と表示され、アドレスバーの `#import=…` は自動で消えます
 - すでに保存されている内容には「同じ犬名の犬だけ上書き・他の犬は残す」形でマージします

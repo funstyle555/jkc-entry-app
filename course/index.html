@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0B4B5C">
+<title>コース図エディタ｜Funstyle</title>
+<style>
+  :root{
+    --ink:#0F172A; --muted:#64748B; --line:#E2E8F0; --bg:#EEF2F6;
+    --brand:#0B4B5C; --brand2:#136E82; --accent:#3B9AB2;
+    --path:#E8590C; --danger:#B83227; --card:#fff;
+    --r:14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif;
+    font-size:15px; line-height:1.45;
+    display:flex; flex-direction:column; height:100vh; height:100dvh;
+    overflow:hidden; overscroll-behavior:none; -webkit-text-size-adjust:100%;
+  }
+  button{font:inherit; color:inherit; border:0; background:none; cursor:pointer; touch-action:manipulation;}
+  input,select,textarea{font:inherit; color:inherit;}
+
+  /* ---------- header ---------- */
+  header{
+    flex:none; z-index:30;
+    background:linear-gradient(150deg,#083C4A,#0F6277 62%,#2E8CA8);
+    color:#fff; box-shadow:0 2px 12px rgba(3,32,40,.22);
+    padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;
+  }
+  .hrow{display:flex; align-items:center; gap:8px;}
+  .icbtn{
+    width:38px; height:38px; border-radius:11px; flex:none;
+    background:rgba(255,255,255,.14); color:#fff; font-size:17px; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+    transition:background .15s;
+  }
+  .icbtn:active{background:rgba(255,255,255,.3);}
+  .htitle{flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.25;}
+  .htitle b{font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; letter-spacing:.01em;}
+  .htitle span{font-size:11px; opacity:.75;}
+  .chips2{display:flex; gap:6px; margin-top:7px; overflow-x:auto; scrollbar-width:none;}
+  .chips2::-webkit-scrollbar{display:none;}
+  .chip{
+    flex:none; font-size:11.5px; padding:3px 9px; border-radius:999px;
+    background:rgba(255,255,255,.16); white-space:nowrap; display:flex; align-items:center; gap:4px;
+  }
+  .chip b{font-size:13px; font-variant-numeric:tabular-nums;}
+
+  /* ---------- stage ---------- */
+  #stage{flex:1 1 auto; position:relative; min-height:0; background:#fff; touch-action:none;}
+  #svg{display:block; width:100%; height:100%; touch-action:none; -webkit-user-select:none; user-select:none;}
+  #zoombtns{position:absolute; right:8px; bottom:8px; display:flex; flex-direction:column; gap:6px;}
+  #zoombtns button{
+    width:38px; height:38px; border-radius:11px; background:rgba(255,255,255,.94);
+    border:1px solid var(--line); box-shadow:0 1px 6px rgba(15,23,42,.14);
+    font-size:17px; color:#334155; display:flex; align-items:center; justify-content:center;
+  }
+  #zoombtns button:active{background:#E6F1F5;}
+  #hint{
+    position:absolute; left:50%; transform:translateX(-50%); top:10px;
+    background:rgba(11,75,92,.92); color:#fff; font-size:12px; padding:7px 14px;
+    border-radius:999px; pointer-events:none; opacity:0; transition:opacity .25s; max-width:88%;
+    text-align:center; line-height:1.35;
+  }
+  #hint.on{opacity:1;}
+
+  /* ---------- footer ---------- */
+  footer{
+    flex:none; z-index:20; background:var(--card);
+    border-top:1px solid var(--line);
+    box-shadow:0 -2px 14px rgba(15,23,42,.07);
+    padding:8px 10px calc(env(safe-area-inset-bottom,0px) + 8px);
+  }
+  .modes{display:flex; gap:6px; background:#E9EEF2; padding:3px; border-radius:12px;}
+  .modes button{
+    flex:1; height:36px; border-radius:9px; font-size:13.5px; font-weight:600;
+    color:#475569; display:flex; align-items:center; justify-content:center; gap:5px;
+    transition:background .15s, color .15s;
+  }
+  .modes button.on{background:#fff; color:var(--brand); box-shadow:0 1px 4px rgba(15,23,42,.14);}
+  .pane{margin-top:8px;}
+  .pane.hidden,.hidden{display:none !important;}
+  .addscroll{display:flex; gap:7px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none;}
+  .addscroll::-webkit-scrollbar{display:none;}
+  .addbtn{
+    flex:none; height:40px; padding:0 13px; border-radius:11px; font-size:13px; font-weight:600;
+    background:#F1F5F9; border:1px solid #DDE5EC; color:#20404C; white-space:nowrap;
+    display:flex; align-items:center; gap:5px;
+  }
+  .addbtn:active{background:#E2EDF2;}
+  .numrow{display:flex; gap:7px; align-items:center;}
+  .btn{
+    flex:1; height:40px; border-radius:11px; background:#F1F5F9; border:1px solid #DDE5EC;
+    font-size:13px; font-weight:600; color:#20404C; white-space:nowrap;
+  }
+  .btn:active{background:#E2EDF2;}
+  .tgl{display:flex; align-items:center; gap:6px; font-size:12.5px; color:#475569; white-space:nowrap;
+       padding:8px 10px; border-radius:11px; background:#F1F5F9; border:1px solid #DDE5EC;}
+  .tgl input{width:18px; height:18px; accent-color:var(--accent); margin:0;}
+  .tgl.wide{background:#fff; border:1px solid var(--line); margin-bottom:6px; font-size:14px; padding:11px 12px;}
+
+  /* selected panel */
+  .selpanel{margin-top:8px; background:#F7FAFC; border:1px solid #DCE7EE; border-radius:12px; padding:8px 10px 6px;}
+  .selhead{display:flex; align-items:center; gap:6px; margin-bottom:4px;}
+  .selhead .nm{font-size:13.5px; font-weight:700; color:#123C4A; flex:1; min-width:0;
+       white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .selhead .ty{font-size:11px; color:#6B8394; background:#E7F0F5; padding:2px 7px; border-radius:999px; white-space:nowrap;}
+  .mini{font-size:12px; font-weight:600; padding:6px 9px; border-radius:9px; background:#E7F0F5; color:#1B4A57; white-space:nowrap;}
+  .mini.danger{background:#FBE9E7; color:var(--danger);}
+  .srow{display:flex; align-items:center; gap:8px; height:34px;}
+  .srow label{font-size:12px; color:#4B6473; width:42px; flex:none;}
+  .srow input[type=range]{flex:1; height:26px; accent-color:var(--accent); min-width:0;}
+  .srow .val{font-size:12px; color:#1B4A57; width:46px; text-align:right; flex:none; font-variant-numeric:tabular-nums;}
+
+  /* ---------- overlay / sheets ---------- */
+  .overlay{position:fixed; inset:0; background:rgba(8,32,40,.42); z-index:80; display:flex; align-items:flex-end; justify-content:center;}
+  .sheet{
+    width:100%; max-width:560px; max-height:88vh; background:#fff;
+    border-radius:20px 20px 0 0; display:flex; flex-direction:column;
+    animation:up .22s ease-out; box-shadow:0 -6px 30px rgba(8,32,40,.24);
+  }
+  @keyframes up{from{transform:translateY(24px); opacity:.6} to{transform:translateY(0); opacity:1}}
+  .grab{width:40px; height:4px; border-radius:99px; background:#CBD5E1; margin:8px auto 2px; flex:none;}
+  .sheetbody{overflow-y:auto; padding:6px 16px calc(env(safe-area-inset-bottom,0px) + 20px); -webkit-overflow-scrolling:touch;}
+  .sheetbody h3{font-size:12px; letter-spacing:.06em; color:#7A8FA0; margin:16px 0 7px; font-weight:700;}
+  .sheetbody h3:first-child{margin-top:4px;}
+  .frow{display:flex; align-items:center; gap:10px; margin-bottom:8px;}
+  .frow label{font-size:13px; color:#475569; width:88px; flex:none;}
+  .frow input[type=text],.frow input[type=number]{
+    flex:1; min-width:0; height:40px; border:1px solid #D8E1E8; border-radius:10px; padding:0 11px; background:#FBFDFE; font-size:14px;
+  }
+  .sizes{display:flex; align-items:center; gap:6px; flex:1;}
+  .sizes input{width:70px; flex:none !important;}
+  .pill{
+    height:34px; padding:0 12px; border-radius:999px; background:#EEF4F7; border:1px solid #DDE7ED;
+    font-size:12.5px; font-weight:600; color:#20505F;
+  }
+  .pill:active{background:#DCEBF1;}
+  .bigbtn{
+    display:flex; align-items:center; gap:9px; width:100%; text-align:left;
+    min-height:48px; padding:11px 13px; border-radius:12px; background:#F5F8FA;
+    border:1px solid #E1E9EF; font-size:14px; font-weight:600; color:#173F4C; margin-bottom:7px;
+  }
+  .bigbtn:active{background:#E7F0F5;}
+  .bigbtn .em{font-size:16px;}
+  .note{font-size:11.5px; color:#8497A5; margin:6px 0 0; line-height:1.5;}
+  textarea{
+    width:100%; min-height:150px; border:1px solid #D8E1E8; border-radius:10px; padding:10px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; background:#FBFDFE; resize:vertical;
+  }
+  #pngPreview{width:100%; border:1px solid var(--line); border-radius:12px; background:#fff; margin:6px 0 10px;}
+  .btnrow{display:flex; gap:8px;}
+  .primary{background:var(--brand2) !important; color:#fff !important; border-color:var(--brand2) !important;}
+  .toast{
+    position:fixed; left:50%; transform:translateX(-50%) translateY(10px); bottom:calc(env(safe-area-inset-bottom,0px) + 96px);
+    background:rgba(15,23,42,.9); color:#fff; font-size:13px; padding:9px 16px; border-radius:999px;
+    opacity:0; transition:opacity .2s, transform .2s; pointer-events:none; z-index:120; max-width:80%; text-align:center;
+  }
+  .toast.on{opacity:1; transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hrow">
+    <button class="icbtn" id="btnMenu" aria-label="メニュー">☰</button>
+    <div class="htitle">
+      <b id="titleText">コース図</b>
+      <span id="subText">20m × 38m</span>
+    </div>
+    <button class="icbtn" id="btnPng" aria-label="画像で保存">⤓</button>
+  </div>
+  <div class="chips2" id="statChips">
+    <span class="chip"><b id="statTotal">0.0</b>m 総距離</span>
+    <span class="chip"><b id="statCnt">0</b>番号</span>
+    <span class="chip"><b id="statObs">0</b>障害物</span>
+  </div>
+</header>
+
+<main id="stage">
+  <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="zoombtns">
+    <button id="zIn" aria-label="拡大">＋</button>
+    <button id="zOut" aria-label="縮小">−</button>
+    <button id="zFit" aria-label="全体表示" style="font-size:14px">⤢</button>
+  </div>
+  <div id="hint"></div>
+</main>
+
+<footer>
+  <div class="modes">
+    <button data-mode="edit" class="on">✏️ 編集</button>
+    <button data-mode="number">🔢 番号振り</button>
+  </div>
+
+  <div class="pane" id="paneEdit">
+    <div class="addscroll" id="addBtns"></div>
+  </div>
+
+  <div class="pane hidden" id="paneNumber">
+    <div class="numrow">
+      <button class="btn" id="btnUndo">↶ 1つ戻す</button>
+      <button class="btn" id="btnClear">番号クリア</button>
+      <label class="tgl"><input type="checkbox" id="ckPath"><span>動線</span></label>
+    </div>
+  </div>
+
+  <div class="selpanel hidden" id="selPanel">
+    <div class="selhead">
+      <span class="nm" id="selName">—</span>
+      <span class="ty" id="selType"></span>
+      <button class="mini" id="btnDup">複製</button>
+      <button class="mini danger" id="btnDel">削除</button>
+    </div>
+    <div class="srow" id="rowAngle">
+      <label>角度</label><input type="range" id="rngAngle" min="-180" max="180" step="1">
+      <span class="val" id="valAngle">0°</span>
+    </div>
+    <div class="srow hidden" id="rowBend">
+      <label>カーブ</label><input type="range" id="rngBend" min="-3" max="3" step="0.1">
+      <span class="val" id="valBend">0</span>
+    </div>
+    <div class="srow hidden" id="rowLen">
+      <label>長さ</label><input type="range" id="rngLen" min="1" max="12" step="0.05">
+      <span class="val" id="valLen">1.2m</span>
+    </div>
+  </div>
+</footer>
+
+<!-- ===== menu sheet ===== -->
+<div class="overlay hidden" id="menu">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheetbody">
+      <h3>コース</h3>
+      <div class="frow"><label>タイトル</label><input type="text" id="inpTitle" maxlength="40"></div>
+      <div class="frow"><label>リンクサイズ</label>
+        <div class="sizes">
+          <input type="number" id="inpW" min="10" max="60" step="1" inputmode="numeric">
+          <span style="color:#94A3B8">×</span>
+          <input type="number" id="inpH" min="10" max="80" step="1" inputmode="numeric">
+          <span style="font-size:12px;color:#64748B">m</span>
+        </div>
+      </div>
+      <div class="frow" style="gap:6px;flex-wrap:wrap">
+        <button class="pill" data-size="20,38">20×38m</button>
+        <button class="pill" data-size="20,40">20×40m</button>
+        <button class="pill" data-size="24,40">24×40m</button>
+      </div>
+
+      <h3>表示・操作</h3>
+      <label class="tgl wide"><input type="checkbox" id="ckSnap"><span>1mスナップ（OFFで0.1m単位の微調整）</span></label>
+      <label class="tgl wide"><input type="checkbox" id="ckNumbers"><span>番号札を表示</span></label>
+      <label class="tgl wide"><input type="checkbox" id="ckPath2"><span>動線と区間距離を表示</span></label>
+
+      <h3>データ</h3>
+      <button class="bigbtn" id="btnPreset"><span class="em">📋</span>小平尾町リンク（2026/11/28）を読み込む</button>
+      <button class="bigbtn" id="btnNew"><span class="em">🗒️</span>新規（空のリンク）</button>
+      <button class="bigbtn" id="btnJson"><span class="em">🔗</span>JSON 読み込み・保存（シルフィ連携）</button>
+      <button class="bigbtn" id="btnPng2"><span class="em">🖼️</span>PNG画像で保存・共有</button>
+      <p class="note">このアプリのデータは自動でこの端末に保存されます（localStorage）。
+        JSONは写真から作ったコース配置をそのまま読み込めます。</p>
+
+      <h3>使い方</h3>
+      <p class="note">
+        <b>編集</b>：障害物をタップで選択 → 指でドラッグして移動。<br>
+        選択中はバー先の○をドラッグすると回転、スライダーで角度・長さ・トンネルのカーブを調整。<br>
+        下の「＋ハードル」などから追加できます。<br>
+        <b>番号振り</b>：走る順に障害物をタップすると 1,2,3… と番号が付き、区間の直線距離と総距離を自動計算します（同じ障害物を2回タップすれば2度跳び）。番号札はドラッグで位置を動かせます。<br>
+        <b>拡大</b>：2本指ピンチ、または右下の＋／−。
+      </p>
+      <p class="note" style="margin-top:14px">Funstyle コース図エディタ ・ v1</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== JSON sheet ===== -->
+<div class="overlay hidden" id="jsonSheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheetbody">
+      <h3>JSON 読み込み</h3>
+      <p class="note" style="margin:0 0 8px">シルフィが作ったコースJSONを貼り付けるか、ファイルを選んでください。</p>
+      <textarea id="jsonText" placeholder='{ "title":"…", "ring":{"w":20,"h":38}, "obstacles":[ … ] }'></textarea>
+      <div class="btnrow" style="margin:8px 0 16px">
+        <button class="btn" id="btnJsonFile">ファイルを選ぶ</button>
+        <button class="btn primary" id="btnJsonLoad">この内容を読み込む</button>
+      </div>
+      <h3>JSON 保存・コピー</h3>
+      <div class="btnrow" style="margin-bottom:10px">
+        <button class="btn" id="btnJsonCopy">コピー</button>
+        <button class="btn" id="btnJsonDownload">ファイル保存</button>
+      </div>
+      <p class="note">
+        座標はリンク左下が原点 (0,0)、x=横（右）、y=縦（奥）、単位m。
+        角度は東向き0°・反時計回り。トンネルは <code>s</code>（入口）/ <code>e</code>（出口）/ <code>bend</code>（弦の左側への膨らみ m）。
+        番号順は <code>sequence</code> に障害物IDを並べます。
+      </p>
+      <div class="btnrow" style="margin-top:14px">
+        <button class="btn" id="btnJsonClose">閉じる</button>
+      </div>
+      <input type="file" id="fileInput" accept=".json,application/json,text/plain" class="hidden">
+    </div>
+  </div>
+</div>
+
+<!-- ===== PNG sheet ===== -->
+<div class="overlay hidden" id="pngSheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheetbody">
+      <h3>完成図を画像で保存</h3>
+      <img id="pngPreview" alt="コース図のプレビュー">
+      <div class="btnrow" style="margin-bottom:12px">
+        <button class="btn primary" id="btnShare">共有</button>
+        <button class="btn" id="btnDownload">保存</button>
+        <button class="btn" id="btnPngClose">閉じる</button>
+      </div>
+      <p class="note">iPhoneでは画像を長押し →「写真に追加」でも保存できます。</p>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="preset.js"></script>
+<script>
+(function(){
+'use strict';
+
+/* =======================================================
+   定数・ユーティリティ
+   ======================================================= */
+var STORE_KEY = 'funstyle_course_app_v1';
+var D2R = Math.PI / 180;
+var PAD = 1.35;                       // 枠外の余白(m)。目盛り数字が入る
+var FONT = "-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic',sans-serif";
+
+var C = {
+  ink:'#1E293B', grid:'#DCE3EA', axis:'#94A3B8', border:'#3B9AB2',
+  tunnel:'#8FD3F4', tunnelEdge:'#1B4965', contact:'#B83227',
+  contactLight:'#FDF2F2', contactZone:'#FAD4D4',
+  path:'#E8590C', dim:'#B83227', white:'#ffffff'
+};
+
+var TYPE_LABEL = {
+  hurdle:'ハードル', wall:'ウォール', aframe:'Aフレーム', dogwalk:'ドッグウォーク',
+  seesaw:'シーソー', tire:'タイヤ', slalom:'スラローム', longjump:'ロングジャンプ', tunnel:'トンネル'
+};
+
+var ADD_LIST = [
+  {type:'hurdle',   label:'＋ ハードル'},
+  {type:'tunnel',   label:'＋ トンネル'},
+  {type:'aframe',   label:'＋ Aフレーム'},
+  {type:'dogwalk',  label:'＋ ドッグウォーク'},
+  {type:'seesaw',   label:'＋ シーソー'},
+  {type:'tire',     label:'＋ タイヤ'},
+  {type:'slalom',   label:'＋ スラローム'},
+  {type:'wall',     label:'＋ ウォール'},
+  {type:'longjump', label:'＋ ロングジャンプ'}
+];
+
+var $ = function(id){ return document.getElementById(id); };
+var stage = $('stage');
+var svgEl = $('svg');
+
+var S = null;                                      // コース状態
+var view = { zoom:1, cx:null, cy:null };           // SVG座標での表示中心
+var drag = null;
+var pinchStart = null;
+var pointers = new Map();
+var rafPending = false;
+
+function rad(d){ return d * D2R; }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function round(v,n){ var k=Math.pow(10,n); return Math.round(v*k)/k; }
+function f(v){ return Math.round(v*1000)/1000; }
+function esc(s){
+  return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function sy(y){ return S.ring.h - y; }
+function ptStr(x,y){ return f(x) + ',' + f(sy(y)); }
+
+/* =======================================================
+   状態の生成・正規化
+   ======================================================= */
+function newId(){
+  var n = 1, used = {};
+  S.obstacles.forEach(function(o){ used[o.id] = 1; });
+  while(used['o' + n]) n++;
+  return 'o' + n;
+}
+
+function defaultParams(type){
+  switch(type){
+    case 'hurdle':   return {length:1.2};
+    case 'wall':     return {length:1.3};
+    case 'aframe':   return {length:3.7, width:1.12};
+    case 'dogwalk':  return {length:11.2, width:0.30};
+    case 'seesaw':   return {length:3.66, width:0.30};
+    case 'tire':     return {length:1.5};
+    case 'slalom':   return {count:12, spacing:0.60, length:6.6};
+    case 'longjump': return {length:1.5, width:1.2};
+    case 'tunnel':   return {width:0.60, bend:0};
+  }
+  return {};
+}
+
+function normalizeObstacle(o, idx){
+  var type = o.type || 'hurdle';
+  if(!TYPE_LABEL[type]) type = 'hurdle';
+  var d = defaultParams(type);
+  var out = { id:o.id || ('o' + (idx+1)), type:type, name:o.name || TYPE_LABEL[type] };
+  if(type === 'tunnel'){
+    var s = o.s || { x:o.x||1, y:o.y||1 };
+    var e = o.e || { x:(o.x||1)+3, y:o.y||1 };
+    out.s = { x:+s.x, y:+s.y };
+    out.e = { x:+e.x, y:+e.y };
+    out.bend = (o.bend == null ? 0 : +o.bend);
+    out.width = (o.width == null ? d.width : +o.width);
+    out.x = (o.x == null ? (out.s.x+out.e.x)/2 : +o.x);
+    out.y = (o.y == null ? (out.s.y+out.e.y)/2 : +o.y);
+  } else {
+    out.x = +o.x || 0;
+    out.y = +o.y || 0;
+    out.angle = (o.angle == null ? 0 : +o.angle);
+    out.length = (o.length == null ? d.length : +o.length);
+    if(d.width != null) out.width = (o.width == null ? d.width : +o.width);
+    if(type === 'slalom'){
+      out.count = o.count || d.count;
+      out.spacing = o.spacing || d.spacing;
+    }
+  }
+  return out;
+}
+
+function normalize(d){
+  var ring = d.ring || {};
+  var w = +(ring.w != null ? ring.w : (ring.width_m != null ? ring.width_m : 20));
+  var h = +(ring.h != null ? ring.h : (ring.length_m != null ? ring.length_m : 38));
+  var obs = (Array.isArray(d.obstacles) ? d.obstacles : []).map(normalizeObstacle);
+  var ids = {};
+  obs.forEach(function(o){ ids[o.id] = 1; });
+  var seq = (Array.isArray(d.sequence) ? d.sequence : [])
+    .map(function(x){ return (typeof x === 'string') ? x : (x && (x.id || x.obstacle)); })
+    .filter(function(id){ return id && ids[id]; });
+  return {
+    title: d.title || 'コース図',
+    ring: { w: w>0?w:20, h: h>0?h:38 },
+    obstacles: obs,
+    sequence: seq,
+    labelOffsets: d.labelOffsets || d.numberOffsets || {},
+    mode: 'edit',
+    snap: (d.snap == null ? true : !!d.snap),
+    showPath: (d.showPath == null ? true : !!d.showPath),
+    showNumbers: (d.showNumbers == null ? true : !!d.showNumbers),
+    selectedId: null
+  };
+}
+
+function defaultCourse(){
+  return normalize({ title:'新しいコース', ring:{w:20,h:38}, obstacles:[], sequence:[] });
+}
+
+function loadCourse(){
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    if(raw){
+      var d = JSON.parse(raw);
+      if(d && (d.obstacles || d.ring)) { S = normalize(d); return; }
+    }
+  } catch(e){ console.warn(e); }
+  var presets = window.COURSE_PRESETS || {};
+  var keys = Object.keys(presets);
+  if(keys.length){
+    S = normalize(JSON.parse(JSON.stringify(presets[keys[0]])));
+    S.title = S.title || '小平尾町リンク';
+  } else {
+    S = defaultCourse();
+  }
+}
+
+var saveTimer = null;
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function(){
+    try {
+      var d = {
+        title:S.title, ring:S.ring, obstacles:S.obstacles, sequence:S.sequence,
+        labelOffsets:S.labelOffsets, snap:S.snap, showPath:S.showPath, showNumbers:S.showNumbers
+      };
+      localStorage.setItem(STORE_KEY, JSON.stringify(d));
+    } catch(e){ console.warn('save failed', e); }
+  }, 250);
+}
+
+/* =======================================================
+   幾何
+   ======================================================= */
+function dirOf(angle){ return { x:Math.cos(rad(angle||0)), y:Math.sin(rad(angle||0)) }; }
+
+function localToModel(o, lx, ly){
+  var d = dirOf(o.angle);
+  return { x:o.x + lx*d.x + ly*d.y, y:o.y + lx*d.y - ly*d.x };
+}
+
+function quadPts(s, e, bend, n){
+  n = n || 40;
+  var dx = e.x - s.x, dy = e.y - s.y;
+  var len = Math.hypot(dx, dy) || 1;
+  var ux = dx/len, uy = dy/len, nx = -uy, ny = ux;
+  var mx = (s.x+e.x)/2 + nx*2*bend;
+  var my = (s.y+e.y)/2 + ny*2*bend;
+  var pts = [];
+  for(var i=0;i<=n;i++){
+    var t = i/n, a = (1-t)*(1-t), b = 2*(1-t)*t, c = t*t;
+    pts.push({ x:a*s.x + b*mx + c*e.x, y:a*s.y + b*my + c*e.y });
+  }
+  return pts;
+}
+
+function tunnelPts(o){ return quadPts(o.s, o.e, o.bend||0, 40); }
+
+function tunnelMid(o){
+  var pts = quadPts(o.s, o.e, o.bend||0, 2);
+  return pts[1];
+}
+
+function anchor(o){
+  if(o.type === 'tunnel') return tunnelMid(o);
+  return { x:o.x, y:o.y };
+}
+
+function ext(o){          // ローカル座標での半分の大きさ {hx,hy}
+  var L = o.length || 1, Wd = o.width || 0.3;
+  switch(o.type){
+    case 'hurdle':   return { hx:L/2 + 0.10, hy:0.28 };
+    case 'wall':     return { hx:L/2 + 0.16, hy:0.30 };
+    case 'longjump': return { hx:L/2,        hy:Wd/2 };
+    case 'aframe':   return { hx:L/2,        hy:Wd/2 };
+    case 'dogwalk':  return { hx:L/2,        hy:0.24 };
+    case 'seesaw':   return { hx:L/2,        hy:0.24 };
+    case 'tire':     return { hx:0.75,       hy:0.46 };
+    case 'slalom': {
+      var n = o.count || 12, sp = o.spacing || 0.6;
+      return { hx:((n-1)*sp)/2 + 0.16, hy:0.22 };
+    }
+    case 'tunnel': {
+      var pts = tunnelPts(o), minx=1e9, maxx=-1e9, miny=1e9, maxy=-1e9;
+      pts.forEach(function(p){
+        if(p.x<minx)minx=p.x; if(p.x>maxx)maxx=p.x;
+        if(p.y<miny)miny=p.y; if(p.y>maxy)maxy=p.y;
+      });
+      return { hx:(maxx-minx)/2 + 0.35, hy:(maxy-miny)/2 + 0.35 };
+    }
+  }
+  return { hx:0.7, hy:0.3 };
+}
+
+function getObstacle(id){
+  for(var i=0;i<S.obstacles.length;i++) if(S.obstacles[i].id === id) return S.obstacles[i];
+  return null;
+}
+function selected(){ return S.selectedId ? getObstacle(S.selectedId) : null; }
+
+/* =======================================================
+   SVG描画：枠・方眼・目盛り
+   ======================================================= */
+function txt(xm, ym, str, o){
+  o = o || {};
+  var size = o.size || 0.5;
+  var fill = o.fill || C.axis;
+  var anchor = o.anchor || 'middle';
+  var weight = o.weight || 400;
+  var x = (o.dx || 0) + xm;
+  return '<text x="' + f(x) + '" y="' + f(sy(ym) + size*0.34) + '" font-size="' + f(size) +
+    '" fill="' + fill + '" text-anchor="' + anchor + '" font-weight="' + weight + '">' + esc(str) + '</text>';
+}
+
+function frameSvg(){
+  var w = S.ring.w, h = S.ring.h, s = '', x, y;
+  s += '<rect x="' + f(-PAD) + '" y="' + f(-PAD) + '" width="' + f(w+2*PAD) + '" height="' + f(h+2*PAD) +
+       '" fill="#fff" stroke="' + C.border + '" stroke-width="0.10"/>';
+  s += '<rect x="0" y="0" width="' + f(w) + '" height="' + f(h) + '" fill="none" stroke="' + C.border + '" stroke-width="0.06"/>';
+  for(x=1;x<w;x++) s += '<line x1="'+f(x)+'" y1="0" x2="'+f(x)+'" y2="'+f(h)+'" stroke="'+C.grid+'" stroke-width="0.05" stroke-dasharray="0.16 0.16"/>';
+  for(y=1;y<h;y++) s += '<line x1="0" y1="'+f(y)+'" x2="'+f(w)+'" y2="'+f(y)+'" stroke="'+C.grid+'" stroke-width="0.05" stroke-dasharray="0.16 0.16"/>';
+  for(x=1;x<=w;x++){ s += txt(x-0.5, -0.66, x); s += txt(x-0.5, h+0.66, x); }
+  for(y=1;y<=h;y++){ s += txt(-0.66, y-0.5, y); s += txt(w+0.66, y-0.5, y); }
+  return s;
+}
+
+/* =======================================================
+   SVG描画：障害物
+   ======================================================= */
+function localRect(x1,x2,w1,w2,fill,sw){
+  return '<polygon points="'+f(x1)+','+f(-w1)+' '+f(x2)+','+f(-w2)+' '+f(x2)+','+f(w2)+' '+f(x1)+','+f(w1)+
+    '" fill="'+fill+'" stroke="'+C.contact+'" stroke-width="'+(sw||0.075)+'"/>';
+}
+
+function bodySvg(o){
+  var L, Wd, i, s = '';
+  switch(o.type){
+    case 'hurdle': {
+      L = o.length || 1.2;
+      s += '<rect x="'+f(-L/2)+'" y="-0.05" width="'+f(L)+'" height="0.10" fill="#fff" stroke="'+C.ink+'" stroke-width="0.075"/>';
+      s += '<rect x="-0.15" y="-0.075" width="0.30" height="0.15" fill="'+C.ink+'"/>';
+      s += '<rect x="'+f(-L/2-0.10)+'" y="-0.25" width="0.10" height="0.50" fill="#fff" stroke="'+C.ink+'" stroke-width="0.075"/>';
+      s += '<rect x="'+f(L/2)+'" y="-0.25" width="0.10" height="0.50" fill="#fff" stroke="'+C.ink+'" stroke-width="0.075"/>';
+      return s;
+    }
+    case 'wall': {
+      L = o.length || 1.3;
+      s += '<rect x="'+f(-L/2)+'" y="-0.07" width="'+f(L)+'" height="0.14" fill="#fff" stroke="'+C.ink+'" stroke-width="0.08"/>';
+      s += '<rect x="'+f(-L/2-0.13)+'" y="-0.16" width="0.26" height="0.32" fill="#fff" stroke="'+C.ink+'" stroke-width="0.08"/>';
+      s += '<rect x="'+f(L/2-0.13)+'" y="-0.16" width="0.26" height="0.32" fill="#fff" stroke="'+C.ink+'" stroke-width="0.08"/>';
+      return s;
+    }
+    case 'longjump': {
+      L = o.length || 1.5; Wd = o.width || 1.2;
+      var n = 4, u = L/n;
+      for(i=0;i<n;i++){
+        s += '<rect x="'+f(-L/2 + i*u + 0.02)+'" y="'+f(-Wd/2)+'" width="'+f(u-0.04)+'" height="'+f(Wd)+
+             '" fill="#fff" stroke="'+C.ink+'" stroke-width="0.05"/>';
+      }
+      [[-L/2,-Wd/2],[-L/2,Wd/2],[L/2,-Wd/2],[L/2,Wd/2]].forEach(function(p){
+        s += '<circle cx="'+f(p[0])+'" cy="'+f(p[1])+'" r="0.08" fill="'+C.ink+'"/>';
+      });
+      return s;
+    }
+    case 'aframe': {
+      L = o.length || 3.7; Wd = o.width || 1.12;
+      var e = Wd/2, m = Wd*0.42, t = L*0.28;
+      s += localRect(-L/2, -L/2+t, e, m, C.contactZone);
+      s += localRect(-L/2+t, L/2-t, m, m, C.contactLight);
+      s += localRect(L/2-t, L/2, m, e, C.contactZone);
+      s += '<line x1="0" y1="'+f(-m)+'" x2="0" y2="'+f(m)+'" stroke="'+C.contact+'" stroke-width="0.06" stroke-dasharray="0.12 0.12"/>';
+      return s;
+    }
+    case 'dogwalk': {
+      L = o.length || 11.2; Wd = o.width || 0.30;
+      var z = L*0.12;
+      s += '<rect x="'+f(-L/2)+'" y="'+f(-Wd/2)+'" width="'+f(z)+'" height="'+f(Wd)+'" fill="'+C.contactZone+'" stroke="'+C.contact+'" stroke-width="0.07"/>';
+      s += '<rect x="'+f(-L/2+z)+'" y="'+f(-Wd/2)+'" width="'+f(L-2*z)+'" height="'+f(Wd)+'" fill="'+C.contactLight+'" stroke="'+C.contact+'" stroke-width="0.07"/>';
+      s += '<rect x="'+f(L/2-z)+'" y="'+f(-Wd/2)+'" width="'+f(z)+'" height="'+f(Wd)+'" fill="'+C.contactZone+'" stroke="'+C.contact+'" stroke-width="0.07"/>';
+      return s;
+    }
+    case 'seesaw': {
+      L = o.length || 3.66; Wd = o.width || 0.30;
+      var z2 = L*0.24;
+      s += '<rect x="'+f(-L/2)+'" y="'+f(-Wd/2)+'" width="'+f(z2)+'" height="'+f(Wd)+'" fill="'+C.contactZone+'" stroke="'+C.contact+'" stroke-width="0.07"/>';
+      s += '<rect x="'+f(-L/2+z2)+'" y="'+f(-Wd/2)+'" width="'+f(L-2*z2)+'" height="'+f(Wd)+'" fill="'+C.contactLight+'" stroke="'+C.contact+'" stroke-width="0.07"/>';
+      s += '<rect x="'+f(L/2-z2)+'" y="'+f(-Wd/2)+'" width="'+f(z2)+'" height="'+f(Wd)+'" fill="'+C.contactZone+'" stroke="'+C.contact+'" stroke-width="0.07"/>';
+      s += '<line x1="0" y1="-0.95" x2="0" y2="0.95" stroke="'+C.contact+'" stroke-width="0.08"/>';
+      return s;
+    }
+    case 'tire': {
+      s += '<rect x="-0.72" y="-0.04" width="1.44" height="0.08" fill="#fff" stroke="'+C.ink+'" stroke-width="0.06"/>';
+      s += '<ellipse cx="0" cy="0" rx="0.39" ry="0.13" fill="'+C.contactZone+'" stroke="'+C.contact+'" stroke-width="0.08"/>';
+      s += '<ellipse cx="0" cy="0" rx="0.24" ry="0.06" fill="#fff" stroke="'+C.contact+'" stroke-width="0.06"/>';
+      return s;
+    }
+    case 'slalom': {
+      var cnt = o.count || 12, sp = o.spacing || 0.6;
+      var span = (cnt-1)*sp;
+      for(i=0;i<cnt;i++){
+        s += '<circle cx="'+f(-span/2 + i*sp)+'" cy="0" r="0.13" fill="#fff" stroke="'+C.ink+'" stroke-width="0.07"/>';
+      }
+      return s;
+    }
+  }
+  return s;
+}
+
+function tunnelSvg(o){
+  var pts = tunnelPts(o);
+  var half = (o.width || 0.6)/2;
+  var left = [], right = [], i, p, q, r, tx, ty, l, nx, ny;
+  for(i=0;i<pts.length;i++){
+    p = pts[i]; q = pts[Math.min(i+1, pts.length-1)]; r = pts[Math.max(i-1,0)];
+    tx = q.x - r.x; ty = q.y - r.y; l = Math.hypot(tx,ty) || 1; tx/=l; ty/=l;
+    nx = -ty; ny = tx;
+    left.push({x:p.x + nx*half, y:p.y + ny*half});
+    right.push({x:p.x - nx*half, y:p.y - ny*half});
+  }
+  var poly = left.concat(right.reverse()).map(function(pp){ return ptStr(pp.x, pp.y); }).join(' ');
+  var s = '<polygon points="'+poly+'" fill="'+C.tunnel+'" stroke="'+C.tunnelEdge+'" stroke-width="0.085" stroke-linejoin="round"/>';
+  [0, pts.length-1].forEach(function(idx){
+    var a = left[idx], b = right[idx];
+    s += '<line x1="'+f(a.x)+'" y1="'+f(sy(a.y))+'" x2="'+f(b.x)+'" y2="'+f(sy(b.y))+'" stroke="'+C.tunnelEdge+'" stroke-width="0.14" stroke-linecap="butt"/>';
+  });
+  return s;
+}
+
+function obstacleSvg(o, hitPad, isExport){
+  var inner = '', i;
+  if(o.type === 'tunnel'){
+    inner = tunnelSvg(o);
+    var pts = tunnelPts(o);
+    inner += '<polyline points="' + pts.map(function(p){ return ptStr(p.x,p.y); }).join(' ') +
+      '" fill="none" stroke="transparent" stroke-width="' + f((o.width||0.6) + hitPad*2) + '" stroke-linecap="round" stroke-linejoin="round" pointer-events="stroke"/>';
+  } else {
+    var e = ext(o), tr = 'translate('+f(o.x)+','+f(sy(o.y))+') rotate('+f(-(o.angle||0))+')';
+    inner = '<g transform="'+tr+'">' + bodySvg(o) + '</g>' +
+      '<g transform="'+tr+'"><rect x="'+f(-e.hx-hitPad)+'" y="'+f(-e.hy-hitPad)+'" width="'+f(2*(e.hx+hitPad))+
+      '" height="'+f(2*(e.hy+hitPad))+'" fill="transparent" pointer-events="all"/></g>';
+  }
+  return '<g data-oid="'+o.id+'">'+inner+'</g>';
+}
+
+/* =======================================================
+   SVG描画：番号札・動線・選択ハンドル
+   ======================================================= */
+function cardOffset(o){
+  var c = { x:S.ring.w/2, y:S.ring.h/2 };
+  var ang = (o.type === 'tunnel')
+    ? Math.atan2(o.e.y - o.s.y, o.e.x - o.s.x) / D2R
+    : (o.angle || 0);
+  var d = dirOf(ang);
+  var n1 = { x:d.y, y:-d.x }, n2 = { x:-d.y, y:d.x };
+  var a = anchor(o), e = ext(o);
+  var dist = e.hy + 0.85;
+  var p1 = { x:a.x + n1.x*dist, y:a.y + n1.y*dist };
+  var p2 = { x:a.x + n2.x*dist, y:a.y + n2.y*dist };
+  var d1 = Math.hypot(p1.x-c.x, p1.y-c.y), d2 = Math.hypot(p2.x-c.x, p2.y-c.y);
+  var n = (d1 > d2) ? n1 : n2;
+  return { x:n.x*dist, y:n.y*dist };
+}
+
+function numbersByObstacle(){
+  var g = {};
+  S.sequence.forEach(function(id, i){
+    if(!g[id]) g[id] = [];
+    g[id].push(i+1);
+  });
+  return g;
+}
+
+function cardsSvg(){
+  if(!S.showNumbers) return '';
+  var g = numbersByObstacle(), out = '', id, o, nums, base, off, x, y, label, fs, wd, ht;
+  for(id in g){
+    o = getObstacle(id);
+    if(!o) continue;
+    nums = g[id];
+    base = cardOffset(o);
+    off = (S.labelOffsets && S.labelOffsets[id]) || {dx:0,dy:0};
+    var a = anchor(o);
+    x = a.x + base.x + (off.dx||0);
+    y = a.y + base.y + (off.dy||0);
+    label = nums.join(',');
+    fs = 0.72;
+    wd = Math.max(1.05, label.length*fs*0.60 + 0.44);
+    ht = 0.98;
+    out += '<g data-card="'+id+'" style="cursor:move">' +
+      '<rect x="'+f(x-wd/2)+'" y="'+f(sy(y)-ht/2)+'" width="'+f(wd)+'" height="'+f(ht)+'" rx="0.24" fill="#fff" stroke="'+C.border+'" stroke-width="0.075"/>' +
+      '<text x="'+f(x)+'" y="'+f(sy(y)+fs*0.34)+'" font-size="'+f(fs)+'" fill="#0B4B5C" text-anchor="middle" font-weight="700">'+esc(label)+'</text>' +
+      '<rect x="'+f(x-wd/2-0.15)+'" y="'+f(sy(y)-ht/2-0.15)+'" width="'+f(wd+0.3)+'" height="'+f(ht+0.3)+'" fill="transparent" pointer-events="all"/>' +
+      '</g>';
+  }
+  return out;
+}
+
+function pathSvg(){
+  if(!S.showPath || S.sequence.length < 2) return '';
+  var anchors = [], i, o, prev = null, out = '', dists = [], total = 0;
+  for(i=0;i<S.sequence.length;i++){
+    o = getObstacle(S.sequence[i]);
+    anchors.push(o ? anchor(o) : null);
+  }
+  out += '<g>';
+  for(i=1;i<anchors.length;i++){
+    var a = anchors[i-1], b = anchors[i];
+    if(!a || !b) continue;
+    var d = Math.hypot(b.x-a.x, b.y-a.y);
+    if(d < 0.05) continue;
+    total += d;
+    out += '<line x1="'+f(a.x)+'" y1="'+f(sy(a.y))+'" x2="'+f(b.x)+'" y2="'+f(sy(b.y))+
+      '" stroke="'+C.path+'" stroke-width="0.09" stroke-dasharray="0.42 0.26" stroke-linecap="round" opacity="0.92"/>';
+    var mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+    var nx = -(b.y-a.y)/d, ny = (b.x-a.x)/d;
+    var far = 0.45;
+    var ok = (d >= 5 && d <= 7);
+    out += '<text x="'+f(mx+nx*far)+'" y="'+f(sy(my+ny*far)+0.22)+'" font-size="0.62" fill="'+(ok?'#334155':C.dim)+
+      '" text-anchor="middle" font-weight="600" stroke="#fff" stroke-width="0.22" paint-order="stroke" stroke-linejoin="round">'+
+      d.toFixed(1)+'m</text>';
+  }
+  out += '</g>';
+  return out;
+}
+
+function selectionSvg(pxPerM){
+  var o = selected();
+  if(!o) return '';
+  var hs = Math.max(0.26, 16/Math.max(pxPerM,4));
+  var out = '';
+  if(o.type === 'tunnel'){
+    var pts = tunnelPts(o);
+    out += '<polyline points="'+pts.map(function(p){ return ptStr(p.x,p.y); }).join(' ')+
+      '" fill="none" stroke="'+C.accent+'" stroke-width="0.16" stroke-dasharray="0.4 0.24" opacity="0.85"/>';
+    var m = tunnelMid(o);
+    var list = [
+      {k:'ts', x:o.s.x, y:o.s.y},
+      {k:'te', x:o.e.x, y:o.e.y},
+      {k:'tb', x:m.x, y:m.y}
+    ];
+    list.forEach(function(h){
+      out += '<circle data-handle="'+h.k+'" cx="'+f(h.x)+'" cy="'+f(sy(h.y))+'" r="'+f(hs)+
+        '" fill="#fff" stroke="'+C.accent+'" stroke-width="0.10" pointer-events="all"/>';
+    });
+  } else {
+    var e = ext(o), tr = 'translate('+f(o.x)+','+f(sy(o.y))+') rotate('+f(-(o.angle||0))+')';
+    out += '<g transform="'+tr+'">' +
+      '<rect x="'+f(-e.hx-0.16)+'" y="'+f(-e.hy-0.16)+'" width="'+f(2*e.hx+0.32)+'" height="'+f(2*e.hy+0.32)+
+      '" fill="none" stroke="'+C.accent+'" stroke-width="0.08" stroke-dasharray="0.3 0.2"/>' +
+      '<line x1="'+f(e.hx+0.1)+'" y1="0" x2="'+f(e.hx+0.85)+'" y2="0" stroke="'+C.accent+'" stroke-width="0.06" stroke-dasharray="0.16 0.12"/>' +
+      '<circle data-handle="rot" cx="'+f(e.hx+1.0)+'" cy="0" r="'+f(hs)+'" fill="#fff" stroke="'+C.accent+'" stroke-width="0.10" pointer-events="all"/>' +
+      '</g>';
+  }
+  return out;
+}
+
+/* =======================================================
+   レンダリング
+   ======================================================= */
+function viewBoxSize(){
+  var st = stage.getBoundingClientRect();
+  var W = S.ring.w + 2*PAD, H = S.ring.h + 2*PAD;
+  var aspect = Math.max(0.15, (st.width||390) / (st.height||600));
+  var vw, vh;
+  if(W/H > aspect){ vw = W; vh = W/aspect; } else { vh = H; vw = H*aspect; }
+  return { vw: vw/view.zoom, vh: vh/view.zoom };
+}
+
+function buildContent(pxPerM, isExport){
+  var hitPad = Math.max(0.34, 18/Math.max(pxPerM, 4));
+  var out = '';
+  out += '<g font-family="'+FONT+'">';
+  out += frameSvg();
+  S.obstacles.forEach(function(o){ out += obstacleSvg(o, hitPad, isExport); });
+  out += pathSvg();
+  out += cardsSvg();
+  if(!isExport) out += selectionSvg(pxPerM);
+  out += '</g>';
+  return out;
+}
+
+function render(){
+  if(view.cx == null){ view.cx = S.ring.w/2; view.cy = S.ring.h/2; }
+  var st = stage.getBoundingClientRect();
+  var vb = viewBoxSize();
+  svgEl.setAttribute('viewBox', f(view.cx - vb.vw/2) + ' ' + f(view.cy - vb.vh/2) + ' ' + f(vb.vw) + ' ' + f(vb.vh));
+  svgEl.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  var pxPerM = (st.width || 390) / vb.vw;
+  var content = buildContent(pxPerM, false);
+  var doc = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">' + content + '</svg>', 'image/svg+xml');
+  if(doc.querySelector('parsererror')){ console.warn('SVG parse error'); }
+  while(svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+  var nodes = doc.documentElement.childNodes;
+  for(var i=0;i<nodes.length;i++){
+    svgEl.appendChild(document.importNode(nodes[i], true));
+  }
+  updateHud();
+}
+
+function scheduleRender(){
+  if(rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(function(){ rafPending = false; render(); });
+}
+
+/* =======================================================
+   HUD・パネル
+   ======================================================= */
+function stats(){
+  var total = 0, prev = null, i, o, a;
+  for(i=0;i<S.sequence.length;i++){
+    o = getObstacle(S.sequence[i]);
+    if(!o) { prev = null; continue; }
+    a = anchor(o);
+    if(prev){
+      var d = Math.hypot(a.x-prev.x, a.y-prev.y);
+      if(d >= 0.05) total += d;
+    }
+    prev = a;
+  }
+  var uniq = {};
+  S.sequence.forEach(function(id){ uniq[id] = 1; });
+  return { total: total, numbers: S.sequence.length, uniq: Object.keys(uniq).length };
+}
+
+function updateHud(){
+  var st = stats();
+  $('statTotal').textContent = st.total.toFixed(1);
+  $('statCnt').textContent = st.numbers;
+  $('statObs').textContent = S.obstacles.length;
+  $('titleText').textContent = S.title;
+  $('subText').textContent = S.ring.w + 'm × ' + S.ring.h + 'm ・ 障害物 ' + S.obstacles.length + '個';
+  var o = selected();
+  var panel = $('selPanel');
+  if(o && S.mode === 'edit'){
+    panel.classList.remove('hidden');
+    $('selName').textContent = o.name;
+    $('selType').textContent = TYPE_LABEL[o.type];
+    if(o.type === 'tunnel'){
+      $('rowAngle').classList.add('hidden');
+      $('rowBend').classList.remove('hidden');
+      $('rngBend').value = o.bend || 0;
+      $('valBend').textContent = (o.bend||0).toFixed(1);
+      $('rowLen').classList.add('hidden');
+    } else {
+      $('rowAngle').classList.remove('hidden');
+      $('rngAngle').value = Math.round(o.angle||0);
+      $('valAngle').textContent = Math.round(o.angle||0) + '°';
+      $('rowBend').classList.add('hidden');
+      if(o.type === 'hurdle' || o.type === 'wall' || o.type === 'aframe' ||
+         o.type === 'dogwalk' || o.type === 'seesaw' || o.type === 'longjump'){
+        $('rowLen').classList.remove('hidden');
+        var len = o.length || 1;
+        var min = (o.type === 'hurdle') ? 1.0 : (o.type === 'wall') ? 1.2 : (o.type === 'dogwalk') ? 8 : (o.type === 'aframe') ? 3 : 3.2;
+        var max = (o.type === 'hurdle') ? 1.5 : (o.type === 'wall') ? 1.4 : (o.type === 'dogwalk') ? 12 : (o.type === 'aframe') ? 4.2 : 4.0;
+        if(o.type === 'longjump'){ min = 1.0; max = 2.2; }
+        $('rngLen').min = min; $('rngLen').max = max; $('rngLen').step = 0.02;
+        $('rngLen').value = len;
+        $('valLen').textContent = len.toFixed(2) + 'm';
+      } else {
+        $('rowLen').classList.add('hidden');
+      }
+    }
+  } else {
+    panel.classList.add('hidden');
+  }
+}
+
+var toastTimer = null;
+function toast(msg){
+  var t = $('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove('on'); }, 2000);
+}
+
+var hintTimer = null;
+function hint(msg, ms){
+  var el = $('hint');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(hintTimer);
+  if(ms) hintTimer = setTimeout(function(){ el.classList.remove('on'); }, ms);
+}
+function hideHint(){ $('hint').classList.remove('on'); }
+
+/* =======================================================
+   編集操作
+   ======================================================= */
+function selectObstacle(id){
+  S.selectedId = id;
+  render();
+}
+
+function addObstacle(type){
+  var vb = viewBoxSize();
+  var cx = view.cx;                       // SVG座標
+  var cy = S.ring.h - view.cy;            // モデル座標でのビュー中心
+  var x = clamp(round(cx,1), 0.5, S.ring.w-0.5);
+  var y = clamp(round(cy,1), 0.5, S.ring.h-0.5);
+  if(S.snap){ x = Math.round(x); y = Math.round(y); }
+  var d = defaultParams(type);
+  var o = { id:newId(), type:type, name:TYPE_LABEL[type], x:x, y:y, angle:0 };
+  if(type === 'tunnel'){
+    o.s = { x:x-1.6, y:y };
+    o.e = { x:x+1.6, y:y };
+    o.bend = 0;
+    o.width = 0.6;
+  } else {
+    for(var k in d) o[k] = d[k];
+  }
+  if(type === 'slalom'){ o.angle = 90; }
+  S.obstacles.push(o);
+  S.selectedId = o.id;
+  save(); render();
+  toast(TYPE_LABEL[type] + 'を追加しました');
+}
+
+function duplicateSelected(){
+  var o = selected();
+  if(!o) return;
+  var copy = JSON.parse(JSON.stringify(o));
+  copy.id = newId();
+  copy.name = o.name + '・コピー';
+  copy.x = o.x + 1.0; copy.y = o.y + 1.0;
+  if(o.type === 'tunnel'){
+    copy.s.x += 1.0; copy.s.y += 1.0;
+    copy.e.x += 1.0; copy.e.y += 1.0;
+  }
+  S.obstacles.push(copy);
+  S.selectedId = copy.id;
+  save(); render();
+}
+
+function deleteSelected(){
+  var o = selected();
+  if(!o) return;
+  S.obstacles = S.obstacles.filter(function(x){ return x.id !== o.id; });
+  S.sequence = S.sequence.filter(function(id){ return id !== o.id; });
+  delete S.labelOffsets[o.id];
+  S.selectedId = null;
+  save(); render();
+  toast('削除しました');
+}
+
+function addNumber(id){
+  S.sequence.push(id);
+  save(); render();
+}
+
+/* =======================================================
+   ポインタ操作
+   ======================================================= */
+function toModel(ev){
+  var m = svgEl.getScreenCTM();
+  if(!m) return { x:0, y:0 };
+  var p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
+  return { x:p.x, y:S.ring.h - p.y };
+}
+
+function snapV(v, isCenter){
+  if(!S.snap) return round(v, 1);
+  return Math.round(v);
+}
+
+function onDown(ev){
+  var t = ev.target;
+  if(!svgEl.contains(t)) return;
+  pointers.set(ev.pointerId, { x:ev.clientX, y:ev.clientY });
+  if(pointers.size === 2){ startPinch(); return; }
+  if(pointers.size > 2) return;
+
+  var handleEl = t.closest ? t.closest('[data-handle]') : null;
+  var cardEl = t.closest ? t.closest('[data-card]') : null;
+  var obEl = t.closest ? t.closest('[data-oid]') : null;
+  var m = toModel(ev);
+
+  if(handleEl){
+    var o = selected();
+    if(!o) return;
+    ev.preventDefault();
+    drag = { kind:'handle', h:handleEl.getAttribute('data-handle'), id:o.id };
+    return;
+  }
+  if(cardEl){
+    var cid = cardEl.getAttribute('data-card');
+    ev.preventDefault();
+    drag = { kind:'card', id:cid, start:m };
+    return;
+  }
+  if(obEl){
+    var id = obEl.getAttribute('data-oid');
+    if(S.mode === 'number'){
+      addNumber(id);
+      return;
+    }
+    S.selectedId = id;
+    var ob = getObstacle(id);
+    ev.preventDefault();
+    drag = { kind:'move', id:id, start:m, orig:JSON.parse(JSON.stringify(ob)) };
+    render();
+    return;
+  }
+  /* 背景 */
+  if(S.mode === 'edit'){ S.selectedId = null; render(); }
+}
+
+function onMove(ev){
+  if(pointers.has(ev.pointerId)) pointers.set(ev.pointerId, { x:ev.clientX, y:ev.clientY });
+  if(pinchStart && pointers.size >= 2){ updatePinch(); return; }
+  if(!drag) return;
+
+  var m = toModel(ev);
+  var o = getObstacle(drag.id);
+  if(!o) return;
+
+  if(drag.kind === 'move'){
+    var dx = m.x - drag.start.x, dy = m.y - drag.start.y;
+    if(o.type === 'tunnel'){
+      if(S.snap){ dx = Math.round(dx); dy = Math.round(dy); } else { dx = round(dx,1); dy = round(dy,1); }
+      o.s.x = drag.orig.s.x + dx; o.s.y = drag.orig.s.y + dy;
+      o.e.x = drag.orig.e.x + dx; o.e.y = drag.orig.e.y + dy;
+      o.x = (o.s.x + o.e.x)/2; o.y = (o.s.y + o.e.y)/2;
+    } else {
+      var nx = drag.orig.x + dx, ny = drag.orig.y + dy;
+      nx = S.snap ? Math.round(nx) : round(nx,1);
+      ny = S.snap ? Math.round(ny) : round(ny,1);
+      o.x = clamp(nx, 0, S.ring.w);
+      o.y = clamp(ny, 0, S.ring.h);
+    }
+  } else if(drag.kind === 'handle'){
+    if(drag.h === 'rot'){
+      var ang = Math.atan2(m.y - o.y, m.x - o.x) / D2R;
+      o.angle = Math.round(ang);
+      if(o.angle > 180) o.angle -= 360;
+      if(o.angle <= -180) o.angle += 360;
+    } else if(drag.h === 'ts' || drag.h === 'te'){
+      var px = S.snap ? Math.round(m.x) : round(m.x,1);
+      var py = S.snap ? Math.round(m.y) : round(m.y,1);
+      var key = (drag.h === 'ts') ? 's' : 'e';
+      o[key].x = clamp(px, 0, S.ring.w);
+      o[key].y = clamp(py, 0, S.ring.h);
+      o.x = (o.s.x + o.e.x)/2; o.y = (o.s.y + o.e.y)/2;
+    } else if(drag.h === 'tb'){
+      var dxs = o.e.x - o.s.x, dys = o.e.y - o.s.y;
+      var len = Math.hypot(dxs, dys) || 1;
+      var nx2 = -dys/len, ny2 = dxs/len;
+      var mx = (o.s.x + o.e.x)/2, my = (o.s.y + o.e.y)/2;
+      var bend = (m.x-mx)*nx2 + (m.y-my)*ny2;
+      o.bend = round(clamp(bend, -3, 3), 2);
+    }
+  } else if(drag.kind === 'card'){
+    var off = S.labelOffsets[drag.id] || { dx:0, dy:0 };
+    var base = cardOffset(o);
+    var a = anchor(o);
+    var defX = a.x + base.x, defY = a.y + base.y;
+    S.labelOffsets[drag.id] = { dx: round(m.x - defX, 1), dy: round(m.y - defY, 1) };
+  }
+  scheduleRender();
+}
+
+function onUp(ev){
+  pointers.delete(ev.pointerId);
+  if(pointers.size < 2) pinchStart = null;
+  if(drag){ save(); drag = null; render(); }
+}
+
+function startPinch(){
+  drag = null;
+  var pts = Array.from(pointers.values());
+  if(pts.length < 2) return;
+  pinchStart = {
+    d: Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y) || 1,
+    mx: (pts[0].x+pts[1].x)/2,
+    my: (pts[0].y+pts[1].y)/2,
+    zoom: view.zoom,
+    cx: view.cx, cy: view.cy
+  };
+}
+
+function updatePinch(){
+  var pts = Array.from(pointers.values());
+  if(pts.length < 2 || !pinchStart) return;
+  var d = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y) || 1;
+  var mx = (pts[0].x+pts[1].x)/2, my = (pts[0].y+pts[1].y)/2;
+  var st = stage.getBoundingClientRect();
+  var vb = viewBoxSize();
+  var perPx = vb.vw / (st.width || 390);
+  view.zoom = clamp(pinchStart.zoom * (d/pinchStart.d), 0.8, 8);
+  view.cx = pinchStart.cx - (mx - pinchStart.mx) * perPx;
+  view.cy = pinchStart.cy - (my - pinchStart.my) * perPx;
+  scheduleRender();
+}
+
+/* =======================================================
+   モード・UI
+   ======================================================= */
+var modeBtns = document.querySelectorAll('.modes button');
+function setMode(mode){
+  S.mode = mode;
+  modeBtns.forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-mode') === mode); });
+  $('paneEdit').classList.toggle('hidden', mode !== 'edit');
+  $('paneNumber').classList.toggle('hidden', mode !== 'number');
+  if(mode === 'number'){
+    S.selectedId = null;
+    hint('走る順に障害物をタップ → 番号が付きます');
+    setTimeout(hideHint, 2600);
+  } else {
+    hideHint();
+  }
+  render();
+}
+
+function buildAddButtons(){
+  var box = $('addBtns');
+  ADD_LIST.forEach(function(a){
+    var b = document.createElement('button');
+    b.className = 'addbtn';
+    b.textContent = a.label;
+    b.addEventListener('click', function(){ addObstacle(a.type); });
+    box.appendChild(b);
+  });
+}
+
+function zoomBy(k){
+  view.zoom = clamp(view.zoom * k, 0.8, 8);
+  scheduleRender();
+}
+
+/* =======================================================
+   JSON入出力
+   ======================================================= */
+function exportObject(){
+  var obs = S.obstacles.map(function(o){
+    var c = JSON.parse(JSON.stringify(o));
+    delete c.selected;
+    return c;
+  });
+  return {
+    format: 'funstyle-agility-course',
+    version: 1,
+    title: S.title,
+    ring: { w:S.ring.w, h:S.ring.h, width_m:S.ring.w, length_m:S.ring.h },
+    obstacles: obs,
+    sequence: S.sequence.slice(),
+    labelOffsets: S.labelOffsets,
+    note: '座標=リンク左下原点(0,0), x右, y奥, 単位m。角度=東0°反時計回り。トンネルはs/e/bend。'
+  };
+}
+
+function loadJsonText(text){
+  var d;
+  try { d = JSON.parse(text); }
+  catch(e){ toast('JSONの形式が読めませんでした'); return false; }
+  if(!d || !Array.isArray(d.obstacles)){ toast('obstacles が見つかりません'); return false; }
+  var prev = S;
+  S = normalize(d);
+  view.cx = null; view.cy = null; view.zoom = 1;
+  if(!S.obstacles.length) S.obstacles = prev.obstacles;
+  save(); render();
+  toast('読み込みました（' + S.obstacles.length + '個）');
+  return true;
+}
+
+/* =======================================================
+   PNG書き出し
+   ======================================================= */
+function exportSvgString(pxPerM){
+  var w = S.ring.w, h = S.ring.h;
+  var top = 1.55, bottom = 0.95;
+  var vw = w + 2*PAD, vh = h + 2*PAD + top + bottom;
+  var st = stats();
+  var caption = '総距離 ' + st.total.toFixed(1) + 'm ・ 番号 ' + st.numbers + ' ・ 障害物 ' + S.obstacles.length + '個';
+  var content = buildContent(pxPerM, true);
+  var titleY = -PAD - 0.62;
+  var extra =
+    '<text x="' + f(-PAD*0.55) + '" y="' + f(titleY) + '" font-size="0.92" font-weight="700" fill="#0F172A">' + esc(S.title) + '</text>' +
+    '<text x="' + f(w + PAD*0.55) + '" y="' + f(titleY) + '" font-size="0.52" font-weight="600" fill="#476B7C" text-anchor="end">' + esc(caption) + '</text>' +
+    '<text x="' + f(-PAD*0.55) + '" y="' + f(h + PAD + 0.72) + '" font-size="0.42" fill="#94A3B8">Funstyle コース図 ・ 1m方眼 ・ ' + S.ring.w + 'm × ' + S.ring.h + 'm</text>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.round(vw*pxPerM) + '" height="' + Math.round(vh*pxPerM) +
+    '" viewBox="' + f(-PAD) + ' ' + f(-PAD-top) + ' ' + f(vw) + ' ' + f(vh) + '">' +
+    '<rect x="' + f(-PAD) + '" y="' + f(-PAD-top) + '" width="' + f(vw) + '" height="' + f(vh) + '" fill="#fff"/>' +
+    content + '<g font-family="'+FONT+'">' + extra + '</g></svg>';
+}
+
+function svgToPng(pxPerM){
+  return new Promise(function(resolve, reject){
+    var svgStr = exportSvgString(pxPerM);
+    var url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+    var img = new Image();
+    img.onload = function(){
+      try {
+        var canvas = document.createElement('canvas');
+        canvas.width = img.width || 1200;
+        canvas.height = img.height || 2000;
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/png'));
+      } catch(e){ reject(e); }
+    };
+    img.onerror = function(e){ reject(new Error('画像化に失敗しました')); };
+    img.src = url;
+  });
+}
+
+var pngDataUrl = null;
+function openPng(){
+  var st = stage.getBoundingClientRect();
+  var vb = viewBoxSize();
+  var pxPerM = clamp((st.width || 390) / vb.vw, 20, 70);
+  pxPerM = Math.max(pxPerM, 26) * 1.6;
+  toast('画像を作成中…');
+  svgToPng(pxPerM).then(function(dataUrl){
+    pngDataUrl = dataUrl;
+    $('pngPreview').src = dataUrl;
+    $('pngSheet').classList.remove('hidden');
+  }).catch(function(e){
+    console.warn(e);
+    toast('画像の作成に失敗しました');
+  });
+}
+
+/* =======================================================
+   初期化・イベント
+   ======================================================= */
+function bind(){
+  stage.addEventListener('pointerdown', onDown, { passive:false });
+  window.addEventListener('pointermove', onMove, { passive:true });
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+
+  modeBtns.forEach(function(b){
+    b.addEventListener('click', function(){ setMode(b.getAttribute('data-mode')); });
+  });
+
+  $('zIn').addEventListener('click', function(){ zoomBy(1.45); });
+  $('zOut').addEventListener('click', function(){ zoomBy(1/1.45); });
+  $('zFit').addEventListener('click', function(){
+    view.zoom = 1; view.cx = S.ring.w/2; view.cy = S.ring.h/2; render();
+  });
+
+  $('btnUndo').addEventListener('click', function(){
+    if(!S.sequence.length){ toast('番号はまだありません'); return; }
+    S.sequence.pop(); save(); render();
+  });
+  $('btnClear').addEventListener('click', function(){
+    if(!S.sequence.length) return;
+    S.sequence = []; save(); render(); toast('番号をクリアしました');
+  });
+  $('ckPath').addEventListener('change', function(){ S.showPath = this.checked; save(); render(); });
+  $('ckPath2').addEventListener('change', function(){
+    S.showPath = this.checked; $('ckPath').checked = this.checked; save(); render();
+  });
+  $('ckNumbers').addEventListener('change', function(){ S.showNumbers = this.checked; save(); render(); });
+  $('ckSnap').addEventListener('change', function(){ S.snap = this.checked; save(); });
+
+  /* 選択パネル */
+  $('rngAngle').addEventListener('input', function(){
+    var o = selected(); if(!o) return;
+    o.angle = +this.value;
+    $('valAngle').textContent = this.value + '°';
+    scheduleRender(); save();
+  });
+  $('rngBend').addEventListener('input', function(){
+    var o = selected(); if(!o) return;
+    o.bend = +this.value;
+    $('valBend').textContent = (+this.value).toFixed(1);
+    scheduleRender(); save();
+  });
+  $('rngLen').addEventListener('input', function(){
+    var o = selected(); if(!o) return;
+    o.length = +this.value;
+    $('valLen').textContent = (+this.value).toFixed(2) + 'm';
+    scheduleRender(); save();
+  });
+  $('btnDup').addEventListener('click', duplicateSelected);
+  $('btnDel').addEventListener('click', deleteSelected);
+
+  /* メニュー */
+  var menu = $('menu');
+  function openMenu(){
+    $('inpTitle').value = S.title;
+    $('inpW').value = S.ring.w;
+    $('inpH').value = S.ring.h;
+    $('ckSnap').checked = S.snap;
+    $('ckNumbers').checked = S.showNumbers;
+    $('ckPath2').checked = S.showPath;
+    menu.classList.remove('hidden');
+  }
+  $('btnMenu').addEventListener('click', openMenu);
+  menu.addEventListener('click', function(e){ if(e.target === menu) menu.classList.add('hidden'); });
+
+  $('inpTitle').addEventListener('change', function(){
+    S.title = this.value.trim() || 'コース図'; save(); render();
+  });
+  function applySize(){
+    var w = clamp(parseFloat($('inpW').value) || S.ring.w, 8, 60);
+    var h = clamp(parseFloat($('inpH').value) || S.ring.h, 8, 80);
+    S.ring.w = Math.round(w); S.ring.h = Math.round(h);
+    S.obstacles.forEach(function(o){
+      o.x = clamp(o.x, 0, S.ring.w); o.y = clamp(o.y, 0, S.ring.h);
+      if(o.type === 'tunnel'){
+        o.s.x = clamp(o.s.x,0,S.ring.w); o.s.y = clamp(o.s.y,0,S.ring.h);
+        o.e.x = clamp(o.e.x,0,S.ring.w); o.e.y = clamp(o.e.y,0,S.ring.h);
+      }
+    });
+    view.cx = null; view.cy = null; view.zoom = 1;
+    save(); render();
+  }
+  $('inpW').addEventListener('change', applySize);
+  $('inpH').addEventListener('change', applySize);
+  document.querySelectorAll('[data-size]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var p = b.getAttribute('data-size').split(',');
+      $('inpW').value = p[0]; $('inpH').value = p[1]; applySize();
+      toast('リンクを ' + p[0] + 'm × ' + p[1] + 'm にしました');
+    });
+  });
+
+  $('btnPreset').addEventListener('click', function(){
+    var p = (window.COURSE_PRESETS || {}).kobirao_20261128;
+    if(!p){ toast('プリセットが見つかりません'); return; }
+    S = normalize(JSON.parse(JSON.stringify(p)));
+    view.cx = null; view.cy = null; view.zoom = 1;
+    save(); render(); menu.classList.add('hidden');
+    toast('小平尾町リンク（11/28）を読み込みました');
+  });
+  $('btnNew').addEventListener('click', function(){
+    S = defaultCourse();
+    view.cx = null; view.cy = null; view.zoom = 1;
+    save(); render(); menu.classList.add('hidden');
+    toast('空のリンクを作りました');
+  });
+
+  var jsonSheet = $('jsonSheet');
+  $('btnJson').addEventListener('click', function(){
+    $('jsonText').value = exportObject() ? JSON.stringify(exportObject(), null, 1) : '';
+    menu.classList.add('hidden');
+    jsonSheet.classList.remove('hidden');
+  });
+  $('btnJsonClose').addEventListener('click', function(){ jsonSheet.classList.add('hidden'); });
+  jsonSheet.addEventListener('click', function(e){ if(e.target === jsonSheet) jsonSheet.classList.add('hidden'); });
+  $('btnJsonLoad').addEventListener('click', function(){
+    if(loadJsonText($('jsonText').value)) jsonSheet.classList.add('hidden');
+  });
+  $('btnJsonCopy').addEventListener('click', function(){
+    var text = JSON.stringify(exportObject(), null, 1);
+    $('jsonText').value = text;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ toast('JSONをコピーしました'); },
+        function(){ toast('コピーできません。長押しで選択してください'); });
+    } else {
+      toast('下の欄を長押しでコピーしてください');
+    }
+  });
+  $('btnJsonDownload').addEventListener('click', function(){
+    var text = JSON.stringify(exportObject(), null, 1);
+    var blob = new Blob([text], { type:'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (S.title || 'course') + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  $('btnJsonFile').addEventListener('click', function(){ $('fileInput').click(); });
+  $('fileInput').addEventListener('change', function(){
+    var file = this.files && this.files[0];
+    if(!file) return;
+    var fr = new FileReader();
+    fr.onload = function(){ $('jsonText').value = fr.result; loadJsonText(fr.result); };
+    fr.readAsText(file);
+  });
+
+  /* PNG */
+  var pngSheet = $('pngSheet');
+  $('btnPng').addEventListener('click', openPng);
+  $('btnPng2').addEventListener('click', function(){ menu.classList.add('hidden'); setTimeout(openPng, 120); });
+  $('btnPngClose').addEventListener('click', function(){ pngSheet.classList.add('hidden'); });
+  pngSheet.addEventListener('click', function(e){ if(e.target === pngSheet) pngSheet.classList.add('hidden'); });
+  $('btnDownload').addEventListener('click', function(){
+    if(!pngDataUrl) return;
+    var a = document.createElement('a');
+    a.href = pngDataUrl;
+    a.download = (S.title || 'course') + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('画像を保存しました');
+  });
+  $('btnShare').addEventListener('click', function(){
+    if(!pngDataUrl) return;
+    fetch(pngDataUrl).then(function(r){ return r.blob(); }).then(function(blob){
+      var file = new File([blob], (S.title || 'course') + '.png', { type:'image/png' });
+      if(navigator.canShare && navigator.canShare({ files:[file] })){
+        navigator.share({ files:[file], title:S.title }).catch(function(){});
+      } else {
+        toast('共有はこの環境では使えません。「保存」をお使いください');
+      }
+    }).catch(function(){ toast('共有できませんでした'); });
+  });
+
+  window.addEventListener('resize', function(){ scheduleRender(); });
+  if(window.ResizeObserver){
+    new ResizeObserver(function(){ scheduleRender(); }).observe(stage);
+  }
+}
+
+/* 起動 */
+loadCourse();
+buildAddButtons();
+bind();
+setMode('edit');
+$('ckPath').checked = S.showPath;
+render();
+/* 最初の案内 */
+if(S.obstacles.length){
+  hint('障害物をタップで編集 ・ 右下＋で拡大', 3600);
+}
+
+})();
+</script>
+</body>
+</html>

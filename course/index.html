@@ -254,7 +254,6 @@
     </button>
     <span class="chip"><b id="statTotal">0.0</b>m 総距離</span>
     <span class="chip"><b id="statCnt">0</b>番号</span>
-    <span class="chip"><b id="statObs">0</b>障害物</span>
   </div>
 </header>
 
@@ -1026,7 +1025,7 @@ function updateHud(){
   var st = stats();
   $('statTotal').textContent = st.total.toFixed(1);
   $('statCnt').textContent = st.numbers;
-  $('statObs').textContent = S.obstacles.length;
+  var sob = $('statObs'); if(sob) sob.textContent = S.obstacles.length;
   $('titleText').textContent = S.title;
   $('subText').textContent = '1m方眼 ・ 障害物 ' + S.obstacles.length + '個';
   syncRingUI();

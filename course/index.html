@@ -163,6 +163,17 @@
     opacity:0; transition:opacity .2s, transform .2s; pointer-events:none; z-index:120; max-width:80%; text-align:center;
   }
   .toast.on{opacity:1; transform:translateX(-50%) translateY(0);}
+
+  /* ---------- 広い画面：スマホ幅のカラムに収める ---------- */
+  @media (min-width: 860px){
+    html{background:#DDE5EB;}
+    body{
+      max-width:860px; margin:0 auto; background:var(--bg);
+      border-left:1px solid #cfd9e1; border-right:1px solid #cfd9e1;
+      box-shadow:0 0 44px rgba(15,23,42,.16);
+    }
+    .modes button{font-size:14.5px;}
+  }
 </style>
 </head>
 <body>
@@ -344,6 +355,7 @@ var FONT = "-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku Goth
 
 var C = {
   ink:'#1E293B', grid:'#DCE3EA', axis:'#94A3B8', border:'#3B9AB2',
+  accent:'#2C8AA6',
   tunnel:'#8FD3F4', tunnelEdge:'#1B4965', contact:'#B83227',
   contactLight:'#FDF2F2', contactZone:'#FAD4D4',
   path:'#E8590C', dim:'#B83227', white:'#ffffff'
@@ -812,15 +824,16 @@ function selectionSvg(pxPerM){
     ];
     list.forEach(function(h){
       out += '<circle data-handle="'+h.k+'" cx="'+f(h.x)+'" cy="'+f(sy(h.y))+'" r="'+f(hs)+
-        '" fill="#fff" stroke="'+C.accent+'" stroke-width="0.10" pointer-events="all"/>';
+        '" fill="#fff" stroke="'+C.accent+'" stroke-width="0.12" pointer-events="all"/>';
     });
   } else {
     var e = ext(o), tr = 'translate('+f(o.x)+','+f(sy(o.y))+') rotate('+f(-(o.angle||0))+')';
     out += '<g transform="'+tr+'">' +
-      '<rect x="'+f(-e.hx-0.16)+'" y="'+f(-e.hy-0.16)+'" width="'+f(2*e.hx+0.32)+'" height="'+f(2*e.hy+0.32)+
-      '" fill="none" stroke="'+C.accent+'" stroke-width="0.08" stroke-dasharray="0.3 0.2"/>' +
-      '<line x1="'+f(e.hx+0.1)+'" y1="0" x2="'+f(e.hx+0.85)+'" y2="0" stroke="'+C.accent+'" stroke-width="0.06" stroke-dasharray="0.16 0.12"/>' +
-      '<circle data-handle="rot" cx="'+f(e.hx+1.0)+'" cy="0" r="'+f(hs)+'" fill="#fff" stroke="'+C.accent+'" stroke-width="0.10" pointer-events="all"/>' +
+      '<rect x="'+f(-e.hx-0.18)+'" y="'+f(-e.hy-0.18)+'" width="'+f(2*e.hx+0.36)+'" height="'+f(2*e.hy+0.36)+
+      '" fill="none" stroke="'+C.accent+'" stroke-width="0.11" stroke-dasharray="0.34 0.22"/>' +
+      '<line x1="'+f(e.hx+0.12)+'" y1="0" x2="'+f(e.hx+0.85)+'" y2="0" stroke="'+C.accent+'" stroke-width="0.07" stroke-dasharray="0.18 0.12"/>' +
+      '<circle data-handle="rot" cx="'+f(e.hx+1.0)+'" cy="0" r="'+f(hs)+'" fill="#fff" stroke="'+C.accent+'" stroke-width="0.12" pointer-events="all"/>' +
+      '<circle cx="'+f(e.hx+1.0)+'" cy="0" r="'+f(hs*0.32)+'" fill="'+C.accent+'" pointer-events="none"/>' +
       '</g>';
   }
   return out;
@@ -1226,10 +1239,8 @@ function loadJsonText(text){
   try { d = JSON.parse(text); }
   catch(e){ toast('JSONの形式が読めませんでした'); return false; }
   if(!d || !Array.isArray(d.obstacles)){ toast('obstacles が見つかりません'); return false; }
-  var prev = S;
   S = normalize(d);
   view.cx = null; view.cy = null; view.zoom = 1;
-  if(!S.obstacles.length) S.obstacles = prev.obstacles;
   save(); render();
   toast('読み込みました（' + S.obstacles.length + '個）');
   return true;
@@ -1395,12 +1406,14 @@ function bind(){
   $('btnPreset').addEventListener('click', function(){
     var p = (window.COURSE_PRESETS || {}).kobirao_20261128;
     if(!p){ toast('プリセットが見つかりません'); return; }
+    if(S.obstacles.length && !confirm('今のコースを小平尾町リンク（2026/11/28）で置き換えます。' + '\n' + '（この端末の自動保存も上書きされます）')) return;
     S = normalize(JSON.parse(JSON.stringify(p)));
     view.cx = null; view.cy = null; view.zoom = 1;
     save(); render(); menu.classList.add('hidden');
     toast('小平尾町リンク（11/28）を読み込みました');
   });
   $('btnNew').addEventListener('click', function(){
+    if(S.obstacles.length && !confirm('今のコースを消して、空のリンクから始めます。')) return;
     S = defaultCourse();
     view.cx = null; view.cy = null; view.zoom = 1;
     save(); render(); menu.classList.add('hidden');
@@ -1409,13 +1422,14 @@ function bind(){
 
   var jsonSheet = $('jsonSheet');
   $('btnJson').addEventListener('click', function(){
-    $('jsonText').value = exportObject() ? JSON.stringify(exportObject(), null, 1) : '';
+    $('jsonText').value = JSON.stringify(exportObject(), null, 1);
     menu.classList.add('hidden');
     jsonSheet.classList.remove('hidden');
   });
   $('btnJsonClose').addEventListener('click', function(){ jsonSheet.classList.add('hidden'); });
   jsonSheet.addEventListener('click', function(e){ if(e.target === jsonSheet) jsonSheet.classList.add('hidden'); });
   $('btnJsonLoad').addEventListener('click', function(){
+    if(S.obstacles.length && !confirm('今のコースを読み込む内容で置き換えます。\n（この端末の自動保存も上書きされます）')) return;
     if(loadJsonText($('jsonText').value)) jsonSheet.classList.add('hidden');
   });
   $('btnJsonCopy').addEventListener('click', function(){
@@ -1441,7 +1455,11 @@ function bind(){
     var file = this.files && this.files[0];
     if(!file) return;
     var fr = new FileReader();
-    fr.onload = function(){ $('jsonText').value = fr.result; loadJsonText(fr.result); };
+    fr.onload = function(){
+      $('jsonText').value = fr.result;
+      if(S.obstacles.length && !confirm('今のコースを読み込む内容で置き換えます。\n（この端末の自動保存も上書きされます）')) return;
+      loadJsonText(fr.result);
+    };
     fr.readAsText(file);
   });
 

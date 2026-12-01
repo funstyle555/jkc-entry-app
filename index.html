@@ -47,10 +47,9 @@
   .lead .dot{width:6px;height:6px;border-radius:50%;background:#8fb6c2;flex:none}
 
   /* 左右2カラム（390px幅でも2列のまま） */
-  .cols{display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start}
-  .col{min-width:0; display:flex; flex-direction:column}
+  .cols{display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:stretch}
   .app{
-    display:flex; flex-direction:column; min-width:0; text-decoration:none;
+    display:flex; flex-direction:column; min-width:0; height:100%; text-decoration:none;
     background:var(--card); border:1.5px solid var(--line); border-radius:16px;
     padding:12px 11px 11px; box-shadow:0 2px 8px rgba(16,24,40,.06);
   }
@@ -80,12 +79,12 @@
 
   /* アップデート履歴 */
   .hist{
-    margin-top:10px; background:var(--card); border:1px solid var(--line); border-radius:14px;
-    padding:10px 10px 8px; min-width:0;
+    margin-top:0; background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:10px 10px 8px; min-width:0; align-self:start;
   }
   .hist h3{font-size:10.5px; margin:0 0 6px; font-weight:800; letter-spacing:.02em; display:flex; align-items:center; gap:4px}
-  .col.course .hist h3{color:var(--course)}
-  .col.entry .hist h3{color:var(--entry)}
+  .hist.course h3{color:var(--course)}
+  .hist.entry h3{color:var(--entry)}
   .hist h3 .hico{font-size:11px}
   .hist ul{list-style:none; margin:0; padding:0}
   .hist li{padding:5px 0; border-top:1px dashed #e7ecef; font-size:10px; line-height:1.5; color:#3d4a52}
@@ -95,7 +94,7 @@
     display:inline-block; font-size:8.5px; font-weight:800; color:#fff; background:var(--entry);
     border-radius:999px; padding:0 5px; margin-left:3px; vertical-align:1px; line-height:1.5;
   }
-  .col.course .hist li .new{background:var(--course)}
+  .hist.course li .new{background:var(--course)}
 
   footer{max-width:980px; margin:14px auto 0; padding:0 14px; font-size:10px; color:#7c8890; line-height:1.6; text-align:center}
   footer b{color:#5f6b73}
@@ -135,57 +134,55 @@
 
   <div class="cols">
     <!-- 左：コース図 -->
-    <section class="col course">
-      <a class="app course" href="./course/" aria-label="コース図作成を開く">
-        <span class="ico" aria-hidden="true">🗺️</span>
-        <h2>コース図作成</h2>
-        <p class="desc">リンクのコース図を描いて、番号と距離まで。写真からAIで作ることもできます。</p>
-        <ul class="feats">
-          <li>指でドラッグ・回転して配置</li>
-          <li>1m方眼とリンクサイズ編集</li>
-          <li>写真からAI自動作成</li>
-        </ul>
-        <span class="open"><span>開く ›</span></span>
-      </a>
-      <div class="hist">
-        <h3><span class="hico" aria-hidden="true">🕘</span>アップデート履歴</h3>
-        <ul>
-          <li><b>12/1</b>公開。1m方眼のリンクに障害物を置き、指でドラッグ・回転して編集</li>
-          <li><b>12/1</b>リンクサイズを画面上部で編集（20×38 ほか）。1mスナップと拡大</li>
-          <li><b>12/1</b>写真からAIでコース図を自動作成（Gemini・3.8 Flash 対応）</li>
-          <li><b>12/1</b>番号札の自動配置と直線距離・総距離。PNG保存・共有、JSON連携</li>
-        </ul>
-      </div>
-    </section>
+    <a class="app course" href="./course/" aria-label="コース図作成を開く">
+      <span class="ico" aria-hidden="true">🗺️</span>
+      <h2>コース図作成</h2>
+      <p class="desc">リンクのコース図を描いて、番号と距離まで。写真からAIで作ることもできます。</p>
+      <ul class="feats">
+        <li>指でドラッグ・回転して配置</li>
+        <li>1m方眼とリンクサイズ編集</li>
+        <li>写真からAI自動作成</li>
+      </ul>
+      <span class="open"><span>開く ›</span></span>
+    </a>
 
     <!-- 右：申込書メーカー -->
-    <section class="col entry">
-      <a class="app entry" href="./entry/" aria-label="競技会申込書メーカーを開く">
-        <span class="ico" aria-hidden="true">📄</span>
-        <h2>競技会申込書メーカー</h2>
-        <p class="desc">JKCアジリティー競技会の出陳申込書PDFを、スマホから作れます。</p>
-        <ul class="feats">
-          <li>7大会の様式に自動で切替</li>
-          <li>血統書からAI自動入力</li>
-          <li>PDF作成・印刷・転送</li>
-        </ul>
-        <span class="open"><span>開く ›</span></span>
-      </a>
-      <div class="hist">
-        <h3><span class="hico" aria-hidden="true">🕘</span>アップデート履歴</h3>
-        <ul>
-          <li><b>12/1</b>血統書の写真から犬名・登録番号・両親・所有者をAIで自動入力<span class="new">新</span></li>
-          <li><b>11/28</b>大会カードに審査員長・審査員を表示</li>
-          <li><b>11/27</b>申込先（事務局）の住所・電話と申込期間を表示</li>
-          <li><b>11/26</b>会場のマップボタン。大会を開催日の2日後まで表示</li>
-          <li><b>11/24</b>大会当日の天気予報と利用統計</li>
-          <li><b>11/23</b>PDF作成後の「転送する」（メール・AirDrop・LINE・印刷）</li>
-          <li><b>11/22</b>iPhoneでJSONバックアップを保存しやすく改善</li>
-          <li><b>11/21</b>生年月日プルダウン、複数クラス、バックアップ・復元、印刷</li>
-          <li><b>11/20</b>公開。7大会の申込書PDFをブラウザで自動作成</li>
-        </ul>
-      </div>
-    </section>
+    <a class="app entry" href="./entry/" aria-label="競技会申込書メーカーを開く">
+      <span class="ico" aria-hidden="true">📄</span>
+      <h2>競技会申込書メーカー</h2>
+      <p class="desc">JKCアジリティー競技会の出陳申込書PDFを、スマホから作れます。</p>
+      <ul class="feats">
+        <li>7大会の様式に自動で切替</li>
+        <li>血統書からAI自動入力</li>
+        <li>PDF作成・印刷・転送</li>
+      </ul>
+      <span class="open"><span>開く ›</span></span>
+    </a>
+
+    <!-- 履歴（左右それぞれのカードの下） -->
+    <div class="hist course">
+      <h3><span class="hico" aria-hidden="true">🕘</span>アップデート履歴</h3>
+      <ul>
+        <li><b>12/1</b>公開。1m方眼のリンクに障害物を置き、指でドラッグ・回転して編集</li>
+        <li><b>12/1</b>リンクサイズを画面上部で編集（20×38 ほか）。1mスナップと拡大</li>
+        <li><b>12/1</b>写真からAIでコース図を自動作成（Gemini・3.8 Flash 対応）</li>
+        <li><b>12/1</b>番号札の自動配置と直線距離・総距離。PNG保存・共有、JSON連携</li>
+      </ul>
+    </div>
+    <div class="hist entry">
+      <h3><span class="hico" aria-hidden="true">🕘</span>アップデート履歴</h3>
+      <ul>
+        <li><b>12/1</b>血統書の写真から犬名・登録番号・両親・所有者をAIで自動入力<span class="new">新</span></li>
+        <li><b>11/28</b>大会カードに審査員長・審査員を表示</li>
+        <li><b>11/27</b>申込先（事務局）の住所・電話と申込期間を表示</li>
+        <li><b>11/26</b>会場のマップボタン。大会を開催日の2日後まで表示</li>
+        <li><b>11/24</b>大会当日の天気予報と利用統計</li>
+        <li><b>11/23</b>PDF作成後の「転送する」（メール・AirDrop・LINE・印刷）</li>
+        <li><b>11/22</b>iPhoneでJSONバックアップを保存しやすく改善</li>
+        <li><b>11/21</b>生年月日プルダウン、複数クラス、バックアップ・復元、印刷</li>
+        <li><b>11/20</b>公開。7大会の申込書PDFをブラウザで自動作成</li>
+      </ul>
+    </div>
   </div>
 </main>
 

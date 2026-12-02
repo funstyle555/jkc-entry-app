@@ -647,7 +647,7 @@
       </div>
       <div class="thumbs" id="thumbs"></div>
       <p class="exifsum" id="exifSummary"></p>
-      <p class="exifhint">📍＝撮影位置（ExifのGPS）　🧭＝カメラの向き。向きが分からない写真は下の選択で指定できます（上＝図面の奥側）。読み取った位置・向きは解析のヒントとしてAIに送られます。</p>
+      <p class="exifhint hidden" id="exifHint">📍＝撮影位置（ExifのGPS）　🧭＝カメラの向き。向きが分からない写真は下の選択で指定できます（上＝図面の奥側）。読み取った位置・向きは解析のヒントとしてAIに送られます。</p>
       <input type="file" id="camInput" accept="image/*" capture="environment" class="hidden">
       <input type="file" id="albumInput" accept="image/*" multiple class="hidden">
 
@@ -2379,9 +2379,10 @@ function photoExifStats(){
 
 /* 解析シートに出す1行サマリー */
 function renderExifSummary(){
-  var el = $('exifSummary');
+  var el = $('exifSummary'), hintEl = $('exifHint');
   if(!el) return;
   var s = photoExifStats();
+  if(hintEl) hintEl.classList.toggle('hidden', !s.total);
   if(!s.total){ el.innerHTML = ''; return; }
   if(s.gps || s.dir){
     var msg = '写真' + s.total + '枚中、<b>GPS ' + s.gps + '枚</b>・<b>方位 ' + s.dir + '枚</b>を読み取りました';

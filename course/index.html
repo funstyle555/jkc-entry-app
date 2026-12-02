@@ -2243,6 +2243,7 @@ function httpTitle(status){
   if(status === 404) return 'モデルが見つかりません';
   if(status === 413) return '写真のサイズが大きすぎます';
   if(status === 429) return '利用上限に達しました';
+  if(status === 503) return 'AIが混雑しています';
   if(status >= 500) return 'AI提供元でエラーが発生しました';
   return 'AIへの問い合わせに失敗しました';
 }
@@ -2295,12 +2296,20 @@ function callProvider(key, model, prompt, images){
       contents: [{ role:'user', parts: parts }],
       generationConfig: { temperature: 0.1, responseMimeType: 'application/json', maxOutputTokens: 8192 }
     });
-    var postGemini = function(m){
+    var postGemini = function(m, triedAgain){
       var gurl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent';
       return fetchJson(gurl, {
         method:'POST',
         headers: { 'Content-Type':'application/json', 'x-goog-api-key': key },
         body: gbody
+      }).catch(function(err){
+        /* 503（混雑）は一時的なことが多いので、1.5秒おいて1回だけ自動でやり直す */
+        if(!triedAgain && err && (err.status === 503 || err.status === 502)){
+          return new Promise(function(res){ setTimeout(res, 1500); }).then(function(){
+            return postGemini(m, true);
+          });
+        }
+        throw err;
       });
     };
     var readGemini = function(data){
@@ -2665,6 +2674,7 @@ function analyzePhotos(){
         : '\nAI設定でモデル名を確認してください。';
     }
     else if(err.status === 429) body += '\n無料枠の上限か、短時間の連続実行が原因の場合があります。時間をおくか、モデルを変えてみてください。';
+    else if(err.status === 503) body += '\n自動で1回やり直しましたが混雑していました。30秒ほどおいてもう一度お試しください（それでもだめならモデルを変えてください）。';
     else if(/通信/.test(title)){
       body = aiCfg.provider === 'openai'
         ? 'OpenAIはブラウザからの直接アクセスを許可していないため、この端末からは呼び出せません。AI設定で「Google Gemini」か「Anthropic Claude」に切り替えてください。'

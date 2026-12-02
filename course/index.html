@@ -2494,10 +2494,11 @@ function addPhotoFiles(fileList){
   var tasks = [];
   files.slice(0, room).forEach(function(file){
     if(!/^image\//.test(file.type || '')){ failed++; return; }
+    var seq = photoSeq++;  /* 並び順は「選んだ順」。デコードの完了順に依存させない */
     tasks.push(readImageFile(file).then(function(img){
       var item = {
         dataUrl: img.dataUrl, w: img.w, h: img.h, name: file.name || '',
-        exif: null, exifPending: true, orient: 'auto', seq: photoSeq++
+        exif: null, exifPending: true, orient: 'auto', seq: seq
       };
       photoItems.push(item);
       accepted++;
@@ -3121,6 +3122,7 @@ function analyzePhotos(){
     aiSheetError('APIキーが未設定です', '下の欄にキーを貼り付けて「保存する」を押すと、写真の解析ができます。まずは無料のGeminiがおすすめです。');
     return;
   }
+  photoItems.sort(function(a, b){ return (a.seq || 0) - (b.seq || 0); });
   var meta = AI_PROVIDERS[aiCfg.provider];
   setPhotoLoading(true, meta.label + '（' + aiActiveModel() + '）に写真' + photoItems.length + '枚を送信中…');
   var prompt = buildPrompt(photoItems.length);

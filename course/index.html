@@ -303,9 +303,23 @@
   .pickbtn small{font-size:10.5px; font-weight:600; color:#7A96A3;}
   .pickbtn:active{background:#E4F1F6; border-color:#9FC9D6;}
 
-  .thumbs{display:flex; flex-wrap:wrap; gap:7px; margin-top:9px;}
-  .thumb{position:relative; width:74px; height:74px; border-radius:11px; overflow:hidden; background:#E8EFF3; border:1px solid #DCE7ED;}
+  .thumbs{display:flex; flex-wrap:wrap; gap:8px; margin-top:9px;}
+  .thumb{position:relative; width:104px; border-radius:11px; overflow:hidden; background:#fff; border:1px solid #DCE7ED;}
+  .thumb .tw{position:relative; width:100%; height:70px; background:#E8EFF3;}
   .thumb img{width:100%; height:100%; object-fit:cover; display:block;}
+  .thumb .meta{display:flex; flex-direction:column; gap:1px; padding:3px 4px 3px; font-size:9px; line-height:1.25; color:#6B8593;}
+  .thumb .meta span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .thumb .meta .gps.has{color:#136E82; font-weight:800;}
+  .thumb .meta .dir.has{color:#17414F; font-weight:800;}
+  .thumb select.orient{
+    display:block; width:100%; border:0; border-top:1px solid #E6EEF2; background:#F7FBFD;
+    font:inherit; font-size:10px; font-weight:700; color:#17414F; padding:4px 1px 5px;
+    appearance:none; -webkit-appearance:none; text-align:center; text-align-last:center; border-radius:0;
+  }
+  .thumb select.orient.manual{background:#FFF3DC; color:#8A5A12;}
+  .exifsum{margin:7px 0 0; font-size:10.5px; line-height:1.5; color:#5D7B8A;}
+  .exifsum b{color:#136E82; font-weight:800;}
+  .exifhint{margin:3px 0 0; font-size:9.5px; line-height:1.45; color:#8FA6B2;}
   .thumb .del{
     position:absolute; top:3px; right:3px; width:22px; height:22px; border-radius:50%;
     background:rgba(15,23,42,.72); color:#fff; font-size:12px; line-height:1;
@@ -315,6 +329,7 @@
   .thumb.add{
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
     border:1.5px dashed #B9CFD8; background:#F8FBFC; color:#5D8391; font-size:10px; font-weight:700;
+    align-self:stretch; min-height:118px;
   }
   .thumb.add b{font-size:20px; line-height:1.1; font-weight:400;}
 
@@ -631,6 +646,8 @@
         <button class="pickbtn" id="btnAlbum"><span class="em">🖼️</span>アルバムから選ぶ<small>1枚でも複数枚でもOK</small></button>
       </div>
       <div class="thumbs" id="thumbs"></div>
+      <p class="exifsum" id="exifSummary"></p>
+      <p class="exifhint">📍＝撮影位置（ExifのGPS）　🧭＝カメラの向き。向きが分からない写真は下の選択で指定できます（上＝図面の奥側）。読み取った位置・向きは解析のヒントとしてAIに送られます。</p>
       <input type="file" id="camInput" accept="image/*" capture="environment" class="hidden">
       <input type="file" id="albumInput" accept="image/*" multiple class="hidden">
 
@@ -2050,6 +2067,395 @@ function aiSheetError(title, body){
 
 /* ---- 写真の取り込み ---- */
 var photoItems = [];
+var photoSeq = 0;
+
+/* =======================================================
+   Exif（撮影位置GPS・コンパス方位）読み取り
+   iPhoneの写真には撮影位置とカメラの向き(GPSImgDirection)がExifに入っていることがある。
+   それを読み、複数枚の相対位置（リンク中心からどの方角へ何m）と撮影方位をAIへの補助情報にする。
+   ・JPEGは自作パーサで読む（通信不要・CDNが落ちていても動く）
+   ・HEICなどJPEGでない形式や、値が取れなかったJPEGは exifr（CDN）で再挑戦
+   ・どこで失敗しても写真の追加・解析は止めない（必ず null を返す）
+   ======================================================= */
+var EXIFR_URLS = [
+  'https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js',
+  'https://unpkg.com/exifr@7.1.3/dist/full.umd.js'
+];
+var exifrPromise = null;
+var EXIFR_TIMEOUT_MS = 4000;
+
+function loadExifr(){
+  if(window.exifr) return Promise.resolve(window.exifr);
+  if(exifrPromise) return exifrPromise;
+  exifrPromise = new Promise(function(resolve){
+    var i = 0;
+    function tryNext(){
+      if(i >= EXIFR_URLS.length){ resolve(null); return; }
+      var src = EXIFR_URLS[i++];
+      var done = false;
+      var s = document.createElement('script');
+      var timer = setTimeout(function(){
+        if(done) return; done = true;
+        try { s.parentNode && s.parentNode.removeChild(s); } catch(e){}
+        tryNext();
+      }, EXIFR_TIMEOUT_MS);
+      s.async = true;
+      s.src = src;
+      s.onload = function(){
+        if(done) return; done = true;
+        clearTimeout(timer);
+        resolve(window.exifr || null);
+      };
+      s.onerror = function(){
+        if(done) return; done = true;
+        clearTimeout(timer);
+        try { s.parentNode && s.parentNode.removeChild(s); } catch(e){}
+        tryNext();
+      };
+      try { document.head.appendChild(s); }
+      catch(e){ done = true; clearTimeout(timer); tryNext(); }
+    }
+    tryNext();
+  });
+  return exifrPromise;
+}
+
+var TIFF_TYPE_SIZE = { 1:1, 2:1, 3:2, 4:4, 5:8, 6:1, 7:1, 8:2, 9:4, 10:8, 11:4, 12:8 };
+
+/* JPEGのAPP1(Exif)セグメントから GPS・方位・向きを取り出す自前パーサ。読めなければ null。 */
+function parseJpegExif(buffer){
+  if(!buffer || !buffer.byteLength || buffer.byteLength < 8) return null;
+  var view = new DataView(buffer);
+  var len = view.byteLength;
+  if(view.getUint8(0) !== 0xFF || view.getUint8(1) !== 0xD8) return null;
+  var pos = 2, tiffStart = -1, tiffLen = 0;
+  while(pos + 4 <= len){
+    if(view.getUint8(pos) !== 0xFF){ pos++; continue; }
+    var marker = view.getUint8(pos + 1);
+    if(marker === 0xFF){ pos++; continue; }
+    if(marker === 0xD8 || marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)){ pos += 2; continue; }
+    if(marker === 0xDA || marker === 0xD9) break;
+    var segLen = view.getUint16(pos + 2);
+    if(segLen < 2) break;
+    var payload = pos + 4;
+    if(marker === 0xE1 && payload + 6 <= len &&
+       view.getUint8(payload) === 0x45 && view.getUint8(payload + 1) === 0x78 &&
+       view.getUint8(payload + 2) === 0x69 && view.getUint8(payload + 3) === 0x66 &&
+       view.getUint8(payload + 4) === 0x00 && view.getUint8(payload + 5) === 0x00){
+      tiffStart = payload + 6;
+      tiffLen = Math.min(segLen - 2 - 6, len - tiffStart);
+      break;
+    }
+    pos += 2 + segLen;
+  }
+  if(tiffStart < 0 || tiffLen < 8) return null;
+  return parseTiffExif(view, tiffStart, tiffLen);
+}
+
+function parseTiffExif(view, base, tiffLen){
+  var end = Math.min(base + (tiffLen || 0), view.byteLength);
+  var little;
+  var b0 = view.getUint8(base), b1 = view.getUint8(base + 1);
+  if(b0 === 0x49 && b1 === 0x49) little = true;
+  else if(b0 === 0x4D && b1 === 0x4D) little = false;
+  else return null;
+  function u16(o){ return o + 2 <= view.byteLength ? view.getUint16(o, little) : 0; }
+  function u32(o){ return o + 4 <= view.byteLength ? view.getUint32(o, little) : 0; }
+  if(u16(base + 2) !== 42) return null;
+  var ifd0 = base + u32(base + 4);
+  if(ifd0 + 2 > end) return null;
+
+  function readIfd(off){
+    var res = {};
+    if(!off || off + 2 > view.byteLength) return res;
+    var n = u16(off);
+    if(n > 500) return res;
+    for(var i = 0; i < n; i++){
+      var e = off + 2 + i * 12;
+      if(e + 12 > view.byteLength) break;
+      var tag = u16(e), type = u16(e + 2), count = u32(e + 4);
+      var size = TIFF_TYPE_SIZE[type];
+      if(!size || count > 1000) continue;
+      var total = size * count;
+      var offVal = total <= 4 ? (e + 8) : (base + u32(e + 8));
+      if(offVal + total > view.byteLength) continue;
+      res[tag] = { type:type, count:count, off:offVal, total:total };
+    }
+    return res;
+  }
+  function ascii(v){
+    if(!v) return '';
+    var s = '';
+    for(var i = 0; i < v.count; i++){
+      var c = view.getUint8(v.off + i);
+      if(!c) break;
+      s += String.fromCharCode(c);
+    }
+    return s.trim().toUpperCase();
+  }
+  function rationals(v){
+    if(!v) return null;
+    var arr = [], signed = (v.type === 10);
+    for(var i = 0; i < v.count; i++){
+      var o = v.off + i * 8;
+      if(o + 8 > view.byteLength) break;
+      var num = signed ? view.getInt32(o, little) : u32(o);
+      var den = signed ? view.getInt32(o + 4, little) : u32(o + 4);
+      arr.push(den ? num / den : 0);
+    }
+    return arr.length ? arr : null;
+  }
+  function dms(a){
+    if(!a || !a.length) return null;
+    if(a.length >= 3) return a[0] + a[1] / 60 + a[2] / 3600;
+    return a[0];
+  }
+
+  var out = { latitude:null, longitude:null, dir:null, dirRef:null, orientation:null, source:'builtin' };
+  var t0 = readIfd(ifd0);
+  if(t0[0x0112]){
+    var ori = t0[0x0112];
+    out.orientation = (ori.type === 3) ? u16(ori.off) : null;
+  }
+  var gpsPtr = t0[0x8825];
+  if(!gpsPtr) return out;
+  var gps = readIfd(base + u32(gpsPtr.off));
+  var latRef = ascii(gps[1]), lngRef = ascii(gps[3]);
+  var lat = dms(rationals(gps[2])), lng = dms(rationals(gps[4]));
+  if(lat != null && latRef.charAt(0) === 'S') lat = -lat;
+  if(lng != null && lngRef.charAt(0) === 'W') lng = -lng;
+  if(lat != null && isFinite(lat) && Math.abs(lat) <= 90) out.latitude = lat;
+  if(lng != null && isFinite(lng) && Math.abs(lng) <= 180) out.longitude = lng;
+  var dRef = ascii(gps[16]);
+  var dArr = rationals(gps[17]);
+  if(dArr && dArr.length && isFinite(dArr[0])) out.dir = dArr[0];
+  out.dirRef = dRef ? dRef.charAt(0) : (out.dir != null ? 'T' : null);
+  return out;
+}
+
+function exifNum(v){
+  if(typeof v === 'number') return isFinite(v) ? v : null;
+  if(typeof v === 'string'){ var n = parseFloat(v); return isFinite(n) ? n : null; }
+  if(Array.isArray(v) && v.length){
+    if(v.length === 3 && v.every(function(x){ return typeof x === 'number'; })) return v[0] + v[1] / 60 + v[2] / 3600;
+    if(typeof v[0] === 'number') return v[0];
+    return null;
+  }
+  if(v && typeof v === 'object'){
+    if(typeof v.numerator === 'number' && typeof v.denominator === 'number')
+      return v.denominator ? v.numerator / v.denominator : null;
+    if(typeof v.decimal === 'number') return v.decimal;
+    if(typeof v.value === 'number') return v.value;
+  }
+  return null;
+}
+
+/* exifr の返り値（キー名や入れ子が環境で揺れる）を共通の形にそろえる */
+function normalizeExifValues(o){
+  if(!o || typeof o !== 'object') return null;
+  var g = (o.gps && typeof o.gps === 'object') ? o.gps : {};
+  var pick = function(){ for(var i = 0; i < arguments.length; i++){ if(arguments[i] != null) return arguments[i]; } return null; };
+  var lat = exifNum(pick(o.latitude, o.GPSLatitude, g.latitude, g.GPSLatitude));
+  var lng = exifNum(pick(o.longitude, o.GPSLongitude, g.longitude, g.GPSLongitude));
+  var dir = exifNum(pick(o.GPSImgDirection, g.GPSImgDirection, o.gpsImgDirection));
+  var ref = pick(o.GPSImgDirectionRef, g.GPSImgDirectionRef, null);
+  if(ref && typeof ref === 'object') ref = ref.value || null;
+  if(lat != null && Math.abs(lat) > 90) lat = null;
+  if(lng != null && Math.abs(lng) > 180) lng = null;
+  if(lat == null && lng == null && dir == null) return null;
+  return {
+    latitude: lat, longitude: lng, dir: dir,
+    dirRef: ref ? String(ref).toUpperCase().charAt(0) : (dir != null ? 'T' : null),
+    orientation: exifNum(o.Orientation), source: 'exifr'
+  };
+}
+
+function readExifBytes(buffer, isJpeg){
+  var own = null;
+  if(isJpeg){
+    try { own = parseJpegExif(buffer); } catch(e){ own = null; }
+  }
+  if(own && (own.latitude != null || own.dir != null)) return Promise.resolve(own);
+  return loadExifr().then(function(ex){
+    if(!ex || typeof ex.parse !== 'function') return own;
+    return Promise.resolve(ex.parse(buffer, {
+      tiff:true, exif:true, gps:true, ifd0:true, mergeOutput:true, translateValues:true, reviveValues:true, sanitize:true
+    })).then(function(o){ return normalizeExifValues(o) || own; })
+      .catch(function(){ return own; });
+  }).catch(function(){ return own; });
+}
+
+function readExifFromFile(file){
+  return new Promise(function(resolve){
+    if(!file) return resolve(null);
+    try {
+      var fr = new FileReader();
+      fr.onload = function(){
+        var buf = fr.result;
+        if(!buf || !buf.byteLength) return resolve(null);
+        var u8 = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+        var isJpeg = (u8.length >= 2 && u8[0] === 0xFF && u8[1] === 0xD8);
+        readExifBytes(buf, isJpeg).then(resolve, function(){ resolve(null); });
+      };
+      fr.onerror = function(){ resolve(null); };
+      fr.readAsArrayBuffer(file);
+    } catch(e){ resolve(null); }
+  }).catch(function(){ return null; });
+}
+
+/* ---- 方位の表記・計算 ---- */
+var DIR8 = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'];
+var MAG_DECLINATION_JP = 7.5; /* 日本の磁気偏角の目安（西偏）: 磁北の方位＋7.5°≒真北 */
+
+function dirLabel(deg){
+  if(deg == null || !isFinite(deg)) return '';
+  var d = ((Number(deg) % 360) + 360) % 360;
+  return DIR8[Math.round(d / 45) % 8];
+}
+function isMagRef(ref){ return String(ref || '').toUpperCase().charAt(0) === 'M'; }
+function trueBearing(dir, ref){
+  if(dir == null || !isFinite(Number(dir))) return null;
+  var d = ((Number(dir) % 360) + 360) % 360;
+  if(isMagRef(ref)) d = (d + MAG_DECLINATION_JP) % 360;
+  return d;
+}
+function fmtM(m){ return (Math.round(Number(m) * 10) / 10).toFixed(1); }
+
+/* 写真ごとの「リンク中心から見た相対位置」をmで計算（GPSのある写真の重心を中心にする） */
+function computeRelativePositions(items){
+  var list = items || photoItems;
+  var res = list.map(function(){ return null; });
+  var pts = [];
+  list.forEach(function(it, i){
+    if(it && it.exif && it.exif.latitude != null && it.exif.longitude != null)
+      pts.push({ i:i, lat:Number(it.exif.latitude), lng:Number(it.exif.longitude) });
+  });
+  if(!pts.length) return res;
+  var lat0 = pts.reduce(function(s, p){ return s + p.lat; }, 0) / pts.length;
+  var lng0 = pts.reduce(function(s, p){ return s + p.lng; }, 0) / pts.length;
+  var mLat = 111320, mLng = 111320 * Math.cos(lat0 * Math.PI / 180);
+  pts.forEach(function(p){
+    var north = (p.lat - lat0) * mLat;
+    var east = (p.lng - lng0) * mLng;
+    var dist = Math.sqrt(north * north + east * east);
+    var bearing = ((Math.atan2(east, north) * 180 / Math.PI) + 360) % 360;
+    res[p.i] = {
+      count: pts.length, centerLat: lat0, centerLng: lng0,
+      north: north, east: east, distance: dist,
+      fromCenterBearing: bearing, fromLabel: dirLabel(bearing),
+      toCenterBearing: (bearing + 180) % 360, toCenterLabel: dirLabel(bearing + 180)
+    };
+  });
+  return res;
+}
+
+/* ---- 手動の向き指定 ---- */
+var ORIENT_OPTIONS = [
+  { v:'auto', t:'自動' },
+  { v:'free', t:'おまかせ' },
+  { v:'top', t:'上辺から' },
+  { v:'bottom', t:'下辺から' },
+  { v:'left', t:'左辺から' },
+  { v:'right', t:'右辺から' }
+];
+var ORIENT_SHORT = { top:'上', bottom:'下', left:'左', right:'右', free:'おまかせ' };
+var ORIENT_SIDE = {
+  top:    { label:'上辺（奥 y=最大）側', facing:'手前（y=0）方向を向いて撮影' },
+  bottom: { label:'下辺（手前 y=0）側', facing:'奥（y=最大）方向を向いて撮影' },
+  left:   { label:'左辺（x=0）側',     facing:'右（x=最大）方向を向いて撮影' },
+  right:  { label:'右辺（x=最大）側',   facing:'左（x=0）方向を向いて撮影' }
+};
+
+function photoExifStats(){
+  var s = { total: photoItems.length, gps:0, dir:0, pending:0 };
+  photoItems.forEach(function(it){
+    var ex = it.exif || null;
+    if(it.exifPending) s.pending++;
+    if(ex && ex.latitude != null && ex.longitude != null) s.gps++;
+    if(ex && trueBearing(ex.dir, ex.dirRef) != null) s.dir++;
+  });
+  return s;
+}
+
+/* 解析シートに出す1行サマリー */
+function renderExifSummary(){
+  var el = $('exifSummary');
+  if(!el) return;
+  var s = photoExifStats();
+  if(!s.total){ el.innerHTML = ''; return; }
+  if(s.gps || s.dir){
+    var msg = '写真' + s.total + '枚中、<b>GPS ' + s.gps + '枚</b>・<b>方位 ' + s.dir + '枚</b>を読み取りました';
+    if(s.pending) msg += '（読み取り中…）';
+    msg += '。撮影位置と向きをAIのヒントに使います。';
+    el.innerHTML = msg;
+  } else if(s.pending){
+    el.textContent = '写真のExif（GPS・方位）を読み取り中…';
+  } else {
+    el.textContent = 'この写真にはGPS・方位のデータが付いていません（向きは各写真の下で選べます）。';
+  }
+}
+
+/* ---- AIに渡す写真ごとの位置・向き ---- */
+function photoMetaLines(){
+  var rel = computeRelativePositions(photoItems);
+  var stats = photoExifStats();
+  var anyManual = photoItems.some(function(it){ return !!ORIENT_SIDE[it.orient]; });
+  var lines = photoItems.map(function(it, i){
+    var ex = it.exif || {};
+    var hasGps = (ex.latitude != null && ex.longitude != null);
+    var b = trueBearing(ex.dir, ex.dirRef);
+    var r = rel[i];
+    var side = ORIENT_SIDE[it.orient];
+    var bits = [];
+    bits.push(hasGps ? ('GPS ' + Number(ex.latitude).toFixed(5) + ',' + Number(ex.longitude).toFixed(5)) : 'GPSなし');
+    if(r && r.count > 1){
+      if(r.distance >= 1.2) bits.push('リンク中心（GPS' + r.count + '枚の重心）から' + r.fromLabel + 'へ' + fmtM(r.distance) + 'm → ' + r.fromLabel + '側の外から撮影と推定');
+      else bits.push('リンク中心のほぼ真上（中心から' + fmtM(r.distance) + 'm）');
+    } else if(r && r.count === 1){
+      bits.push('GPSは1枚だけ（相対位置は不明）');
+    }
+    if(b != null) bits.push('カメラ方位' + Math.round(b) + '°（' + dirLabel(b) + '向き' + (isMagRef(ex.dirRef) ? '・磁北を真北に+' + MAG_DECLINATION_JP + '°補正' : '') + '）');
+    else if(r && r.count > 1) bits.push('カメラ方位なし（位置から見てリンク中心は' + r.toCenterLabel + '方向）');
+    if(side) bits.push('本人の指定「' + side.label + 'から、' + side.facing + '」');
+    else if(it.orient === 'free') bits.push('向きはおまかせ（写真から判断）');
+    return '- ' + (i + 1) + '枚目: ' + bits.join(' / ');
+  });
+  return { lines: lines, stats: stats, anyManual: anyManual };
+}
+
+/* buildPrompt に差し込むブロック（情報が何も無ければ空配列） */
+function buildPhotoMetaBlock(){
+  var meta = photoMetaLines();
+  if(!meta.stats.total) return [];
+  if(!meta.stats.gps && !meta.stats.dir && !meta.anyManual){
+    return ['【写真の位置・向き】GPS・方位のデータはありません（写っている目印から判断してください）。'];
+  }
+  return [
+    '【写真ごとの撮影位置・向き（Exif／本人の指定）】',
+    '- 方位は真北0°・時計回り（東90°・南180°・西270°）。',
+    '- 「リンク中心から」はGPSの付いた写真の重心から見た相対位置。どの辺の外から撮ったかの判断に使う。'
+  ].concat(meta.lines).concat([
+    '- 「本人の指定」は本人が画面で選んだ撮影辺なので、Exifの推定より優先する。',
+    '- 位置と向きが食い違う写真（中心の北側にいるのに南向き、など）は、リンク中心を向いて撮ったか外周向きかを写真の写り方で判断する。',
+    '- この位置・向きを Step1 の photos に反映し、写真の左右・上下を取り違えない。Exifが無い写真は目印（自販機・ログハウス・竹・土手など）で判断する。'
+  ]);
+}
+
+/* テスト・デバッグ用に公開 */
+window.COURSE_EXIF = {
+  parseJpegExif: parseJpegExif,
+  normalizeExifValues: normalizeExifValues,
+  readExifBytes: readExifBytes,
+  readExifFromFile: readExifFromFile,
+  computeRelativePositions: computeRelativePositions,
+  trueBearing: trueBearing,
+  dirLabel: dirLabel,
+  photoMetaLines: photoMetaLines,
+  buildPhotoMetaBlock: buildPhotoMetaBlock,
+  loadExifr: loadExifr,
+  ORIENT_OPTIONS: ORIENT_OPTIONS,
+  items: function(){ return photoItems; }
+};
 
 function readImageFile(file){
   return new Promise(function(resolve, reject){
@@ -2088,12 +2494,27 @@ function addPhotoFiles(fileList){
   files.slice(0, room).forEach(function(file){
     if(!/^image\//.test(file.type || '')){ failed++; return; }
     tasks.push(readImageFile(file).then(function(img){
-      photoItems.push({ dataUrl: img.dataUrl, w: img.w, h: img.h, name: file.name || '' });
+      var item = {
+        dataUrl: img.dataUrl, w: img.w, h: img.h, name: file.name || '',
+        exif: null, exifPending: true, orient: 'auto', seq: photoSeq++
+      };
+      photoItems.push(item);
       accepted++;
+      /* Exifの読み取りは写真の表示を遅らせない（読み終わったらカードを描き直す） */
+      readExifFromFile(file).then(function(info){
+        item.exif = info || null;
+        item.exifPending = false;
+        renderThumbs();
+      }, function(){
+        item.exifPending = false;
+        renderThumbs();
+      });
     }).catch(function(){ failed++; }));
   });
   if(files.length > room) toast('写真は最大' + AI_MAX_PHOTOS + '枚までです');
   Promise.all(tasks).then(function(){
+    /* デコードの完了順ではなく、選んだ順（カメラロールの順）に並べる */
+    photoItems.sort(function(a, b){ return (a.seq || 0) - (b.seq || 0); });
     renderThumbs();
     hidePhotoError();
     if(accepted && !failed) toast('写真を' + accepted + '枚追加しました');
@@ -2105,16 +2526,20 @@ function renderThumbs(){
   var box = $('thumbs');
   if(!box) return;
   box.innerHTML = '';
+  var rel = computeRelativePositions(photoItems);
   photoItems.forEach(function(item, i){
     var d = document.createElement('div');
     d.className = 'thumb';
+
+    var tw = document.createElement('div');
+    tw.className = 'tw';
     var im = document.createElement('img');
     im.src = item.dataUrl;
     im.alt = '写真' + (i+1);
-    d.appendChild(im);
+    tw.appendChild(im);
     var nx = document.createElement('span');
     nx.className = 'nx'; nx.textContent = (i+1);
-    d.appendChild(nx);
+    tw.appendChild(nx);
     var del = document.createElement('button');
     del.className = 'del'; del.type = 'button';
     del.setAttribute('aria-label', '写真' + (i+1) + 'を削除');
@@ -2123,7 +2548,52 @@ function renderThumbs(){
       photoItems.splice(i, 1);
       renderThumbs();
     });
-    d.appendChild(del);
+    tw.appendChild(del);
+    d.appendChild(tw);
+
+    /* Exifの結果（📍GPS・🧭方位） */
+    var ex = item.exif || {};
+    var hasGps = (ex.latitude != null && ex.longitude != null);
+    var b = trueBearing(ex.dir, ex.dirRef);
+    var meta = document.createElement('div');
+    meta.className = 'meta';
+    var g = document.createElement('span');
+    g.className = 'gps' + (hasGps ? ' has' : '');
+    g.textContent = hasGps ? '📍GPS' : (item.exifPending ? '📍読み取り中' : '📍GPSなし');
+    if(hasGps && rel[i] && rel[i].count > 1 && rel[i].distance >= 1.2)
+      g.title = 'リンク中心から ' + rel[i].fromLabel + 'へ ' + fmtM(rel[i].distance) + 'm';
+    meta.appendChild(g);
+    var dd = document.createElement('span');
+    dd.className = 'dir' + (b != null ? ' has' : '');
+    dd.textContent = b != null
+      ? ('🧭' + Math.round(b) + '° ' + dirLabel(b))
+      : (ORIENT_SHORT[item.orient] ? ('手動 ' + ORIENT_SHORT[item.orient]) : (item.exifPending ? '🧭確認中' : '方位なし'));
+    if(b != null){
+      dd.title = 'カメラの向き ' + Math.round(b) + '°（' + dirLabel(b) + '向き）'
+        + (isMagRef(ex.dirRef) ? ' ・磁北を真北に+' + MAG_DECLINATION_JP + '°補正' : '');
+    } else if(rel[i] && rel[i].count > 1){
+      dd.title = '向きのデータなし。撮影位置から見てリンク中心は' + rel[i].toCenterLabel + '方向';
+    }
+    meta.appendChild(dd);
+    d.appendChild(meta);
+
+    /* 1タップの向き指定（Exifより優先される） */
+    var sel = document.createElement('select');
+    sel.className = 'orient' + (ORIENT_SIDE[item.orient] ? ' manual' : '');
+    sel.setAttribute('aria-label', '写真' + (i+1) + 'の撮影方向');
+    ORIENT_OPTIONS.forEach(function(o){
+      var op = document.createElement('option');
+      op.value = o.v; op.textContent = o.t;
+      if(item.orient === o.v) op.selected = true;
+      sel.appendChild(op);
+    });
+    sel.addEventListener('change', function(){
+      item.orient = this.value;
+      this.classList.toggle('manual', !!ORIENT_SIDE[item.orient]);
+      renderThumbs();
+    });
+    d.appendChild(sel);
+
     box.appendChild(d);
   });
   if(photoItems.length && photoItems.length < AI_MAX_PHOTOS){
@@ -2134,6 +2604,7 @@ function renderThumbs(){
     add.addEventListener('click', function(){ $('albumInput').click(); });
     box.appendChild(add);
   }
+  renderExifSummary();
 }
 
 /* ---- エラー表示 ---- */
@@ -2159,7 +2630,7 @@ function buildPrompt(imgCount){
   var memoEl = $('photoMemo');
   var memo = memoEl ? String(memoEl.value || '').trim() : '';
   var estRing = !!($('ckRingEst') && $('ckRingEst').checked);
-  return [
+  var L = [
     'あなたは犬のアジリティ競技のコース図を作る専門家です。',
     '添付は同じリンクを外側から撮影した写真です（' + imgCount + '枚、送った順に1枚目から）。',
     '写真の障害物を1つも漏らさず読み取り、上空から見た平面配置をJSONで返してください。',
@@ -2174,7 +2645,7 @@ function buildPrompt(imgCount){
     '- 各写真に写っているリンクの範囲（全体か一部か、どのあたりか）も短く書く。',
     '- 写真ごとにリンクの向きが違って見えるので、この整理で全写真を同じ座標系にそろえる。',
     '',
-    '【Step2: 障害物の全数カウント（最重要）】',
+    '【Step2: 障害物の全数カウント（最重要）】',,
     '- 全写真を見渡し、種類別に写っている数を数える：hurdle（ハードル・二重・スプレッド）、wall（ウォール）、aframe（Aフレーム）、dogwalk（ドッグウォーク）、seesaw（シーソー）、tire（タイヤ）、tunnel（トンネル）、slalom（スラローム）、longjump（ロングジャンプ）。',
     '- 別の写真に同じ障害物が写っているときは、周囲の障害物との位置関係・背景（自販機、ログハウス、竹、土手など）で同一かどうかを突き合わせ、二重に数えない。',
     '- コンタクト3種（Aフレーム・ドッグウォーク・シーソー）とタイヤは特に見落としやすい。写真の端や奥まで確認する。',
@@ -2228,7 +2699,15 @@ function buildPrompt(imgCount){
     '',
     '【写真】' + imgCount + '枚',
     '【撮影メモ】' + (memo || 'なし')
-  ].join('\n');
+  ];
+  /* 各写真の撮影位置・向き（Exif／手動指定）を Step1 の直後に差し込む */
+  var metaBlock = buildPhotoMetaBlock();
+  if(metaBlock.length){
+    var at = L.indexOf('【Step2: 障害物の全数カウント（最重要）】');
+    if(at < 0) at = L.length;
+    L.splice(at, 0, metaBlock.join('\n'), '');
+  }
+  return L.join('\n');
 }
 
 /* ---- API呼び出し ---- */

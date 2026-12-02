@@ -279,6 +279,20 @@
   .aistatus .tx span{display:block; font-size:11.5px; color:#5D7B8A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .aistatus .go2{flex:none; font-size:11.5px; font-weight:700; color:#136E82; background:#fff; border:1px solid #CFE2E9; border-radius:999px; padding:5px 10px; white-space:nowrap;}
 
+  .photocfg{margin-top:8px; border:1px solid #DDE7ED; border-radius:12px; background:#FBFDFE; padding:9px 11px 10px;}
+  .photocfg .prow{display:flex; align-items:center; gap:8px; min-height:24px; font-size:12px; color:#5D7B8A;}
+  .photocfg .prow + .prow{margin-top:5px;}
+  .photocfg .pk{flex:none; width:70px; font-size:11px; font-weight:700; color:#7A8FA0; letter-spacing:.02em;}
+  .photocfg .prow b{font-size:13.5px; color:#0F3E4C; font-variant-numeric:tabular-nums;}
+  .photocfg .prow .pnote{font-size:10.5px; color:#8A6A2A;}
+  .photocfg .prow button{margin-left:auto; flex:none; font-size:11.5px; font-weight:700; color:#136E82; background:#EEF6F9; border:1px solid #CFE2E9; border-radius:999px; padding:5px 10px;}
+  .photocfg .mchips{margin-top:8px;}
+  .photocfg .mchip{font-size:10.5px; padding:5px 8px;}
+  .photocfg .mchip.on{background:#136E82; border-color:#136E82; color:#fff;}
+  .photocfg .mchip.on .mnote{color:#D6ECF2;}
+  .photocfg .pchint{margin:8px 0 0; font-size:11px; line-height:1.5; color:#8A5A12; background:#FFF7E8; border:1px solid #F0DCB4; border-radius:8px; padding:6px 8px;}
+  .photocfg .pchint b{font-weight:800;}
+
   .pickrow{display:flex; gap:8px;}
   .pickbtn{
     flex:1; min-height:78px; border-radius:14px; background:#F5F9FB; border:1.5px solid #DCE7ED;
@@ -593,6 +607,23 @@
         <span class="go2" id="aiStatusGo">設定</span>
       </button>
 
+      <div class="photocfg">
+        <div class="prow">
+          <span class="pk">リンクサイズ</span>
+          <b id="photoRingSize">30×40m</b>
+          <button type="button" id="btnRingFromPhoto">変更</button>
+        </div>
+        <p class="pnote" id="photoRingHint" style="margin:2px 0 0; font-size:10.5px; line-height:1.45; color:#8A6A2A;">写真のリンクと違うと大きくずれます（小平尾町は 20×38m）。</p>
+        <label class="tgl wide" style="margin:7px 0 0"><input type="checkbox" id="ckRingEst"><span>リンクサイズも写真から推定する</span></label>
+        <div class="prow" style="margin-top:9px">
+          <span class="pk">AIモデル</span>
+          <b id="photoModelName">gemini-3.8-flash</b>
+          <span class="pnote" id="photoModelNote"></span>
+        </div>
+        <div class="mchips" id="photoModelChips"></div>
+        <p class="pchint hidden" id="photoModelHint">軽量版（lite）は写真が多いと取りこぼしが増えます。精度重視は <b>gemini-3.8-flash</b> / <b>gemini-4-hydrogen</b> がおすすめです。</p>
+      </div>
+
       <div id="photoForm" class="formpart">
       <h3>写真を選ぶ</h3>
       <div class="pickrow">
@@ -602,13 +633,6 @@
       <div class="thumbs" id="thumbs"></div>
       <input type="file" id="camInput" accept="image/*" capture="environment" class="hidden">
       <input type="file" id="albumInput" accept="image/*" multiple class="hidden">
-
-      <h3>リンクサイズ</h3>
-      <div class="ringline">
-        現在の <b id="photoRingSize">30×40m</b> に合わせて配置
-        <button id="btnRingFromPhoto">変更</button>
-      </div>
-      <label class="tgl wide" style="margin:8px 0 0"><input type="checkbox" id="ckRingEst"><span>リンクサイズも写真から推定する</span></label>
 
       <h3>撮影メモ（任意）</h3>
       <textarea id="photoMemo" placeholder="例：リンクの南西側から撮影。手前が入口側。番号札なし。" style="min-height:62px; font-family:inherit"></textarea>
@@ -1924,6 +1948,57 @@ function syncAiStatus(){
   }
 }
 
+/* ---- 写真シートの現在値（リンクサイズ・AIモデル） ---- */
+function isLiteModelName(m){ return /(^|[-_.])lite($|[-_.])/i.test(String(m || '')); }
+
+function renderPhotoCfg(){
+  var sizeEl = $('photoRingSize');
+  if(sizeEl) sizeEl.textContent = S.ring.w + '×' + S.ring.h + 'm';
+  var hintEl = $('photoRingHint');
+  if(hintEl){
+    hintEl.textContent = (S.ring.w === 30 && S.ring.h === 40)
+      ? '初期値の30×40mです。小平尾町のリンクは20×38mなので「変更」で合わせてください。'
+      : '写真のリンクと合っていますか？（違うと配置が大きくずれます）';
+  }
+  renderPhotoModelChips();
+}
+
+function renderPhotoModelChips(){
+  var box = $('photoModelChips');
+  var p = aiCfg.provider, meta = AI_PROVIDERS[p], cur = aiActiveModel(), notes = meta.modelNotes || {};
+  var nameEl = $('photoModelName'), noteEl = $('photoModelNote'), hintEl = $('photoModelHint');
+  if(nameEl) nameEl.textContent = cur;
+  if(noteEl) noteEl.textContent = notes[cur] || '';
+  if(hintEl) hintEl.classList.toggle('hidden', !(p === 'gemini' && isLiteModelName(cur)));
+  if(!box) return;
+  box.innerHTML = '';
+  meta.models.forEach(function(m){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mchip' + (m === cur ? ' on' : '');
+    b.setAttribute('data-model', m);
+    b.appendChild(document.createTextNode(m));
+    if(notes[m]){
+      var n = document.createElement('span');
+      n.className = 'mnote'; n.textContent = notes[m];
+      b.appendChild(n);
+    }
+    b.addEventListener('click', function(){ choosePhotoModel(m); });
+    box.appendChild(b);
+  });
+}
+
+function choosePhotoModel(m){
+  if(!m) return;
+  var p = aiCfg.provider;
+  aiCfg.models[p] = m;
+  persistAiCfg();
+  syncAiStatus();
+  renderPhotoModelChips();
+  if(p === 'gemini' && isLiteModelName(m)) toast('軽量版に切り替えました。写真が多いと取りこぼしが増えます');
+  else toast('AIモデルを ' + m + ' にしました');
+}
+
 /* ---- AI設定シート ---- */
 function renderModelChips(){
   var box = $('aiModelChips');
@@ -1964,7 +2039,7 @@ function openAiSheet(){
   fillAiSheet();
   $('aiSheet').classList.remove('hidden');
 }
-function closeAiSheet(){ $('aiSheet').classList.add('hidden'); }
+function closeAiSheet(){ $('aiSheet').classList.add('hidden'); renderPhotoModelChips(); }
 
 function aiSheetError(title, body){
   var box = $('aiErr');
@@ -2083,40 +2158,74 @@ function buildPrompt(imgCount){
   var w = S.ring.w, h = S.ring.h;
   var memoEl = $('photoMemo');
   var memo = memoEl ? String(memoEl.value || '').trim() : '';
+  var estRing = !!($('ckRingEst') && $('ckRingEst').checked);
   return [
     'あなたは犬のアジリティ競技のコース図を作る専門家です。',
-    '添付は同じリンクを外側から撮影した写真です（' + imgCount + '枚）。障害物の平面配置を読み取り、次のスキーマのJSONだけを返してください。',
+    '添付は同じリンクを外側から撮影した写真です（' + imgCount + '枚、送った順に1枚目から）。',
+    '写真の障害物を1つも漏らさず読み取り、上空から見た平面配置をJSONで返してください。',
+    '',
+    '【いちばん大事なこと】',
+    'いきなり座標を書かず、必ず Step1 → Step2 → Step3 の順に考え、その内容をJSONの先頭フィールド "analysis" に書いてから "obstacles" を書く。',
+    '最も多いミスは「障害物の数え漏らし」と「スラローム・バーの向きの間違い」。Step2の全数カウントとStep3の検算を省略しない。',
+    '',
+    '【Step1: リンクの4辺と撮影位置の整理】',
+    '- 手前(y=0)側・奥(y=' + h + ')側・左(x=0)側・右(x=' + w + ')側 の目印（外周の白線・フェンス・地面の境目、周囲の建物・自販機・ログハウス・竹林・土手など）を写真から特定する。',
+    '- 各写真がリンクのどの辺の外側から、どちらを向いて撮られているかを「1枚目: 南西から北東向き」のように整理する。',
+    '- 各写真に写っているリンクの範囲（全体か一部か、どのあたりか）も短く書く。',
+    '- 写真ごとにリンクの向きが違って見えるので、この整理で全写真を同じ座標系にそろえる。',
+    '',
+    '【Step2: 障害物の全数カウント（最重要）】',
+    '- 全写真を見渡し、種類別に写っている数を数える：hurdle（ハードル・二重・スプレッド）、wall（ウォール）、aframe（Aフレーム）、dogwalk（ドッグウォーク）、seesaw（シーソー）、tire（タイヤ）、tunnel（トンネル）、slalom（スラローム）、longjump（ロングジャンプ）。',
+    '- 別の写真に同じ障害物が写っているときは、周囲の障害物との位置関係・背景（自販機、ログハウス、竹、土手など）で同一かどうかを突き合わせ、二重に数えない。',
+    '- コンタクト3種（Aフレーム・ドッグウォーク・シーソー）とタイヤは特に見落としやすい。写真の端や奥まで確認する。',
+    '- slalom は「1つの障害物」として数える（ポール12本は1個）。counts の合計と obstacles の個数は必ず一致させる。合わないときは写真を見直して数え直す。',
+    '',
+    '【Step3: 位置・角度の決定と検算】',
+    '- リンク左下を原点(0,0)とし、1m単位の座標で x（右方向）・y（奥方向）を決める。0<=x<=' + w + '、0<=y<=' + h + ' に必ず収める。',
+    '- angle は東（x軸プラス）を0°とし、上から見て反時計回り（deg）。',
+    '- ハードル：バーは長さ1.2m、ウイングを含む幅は約2.5〜3m。angle はバーの向き。写真では左右のウイングの位置を読み、その2点を結ぶ向きを angle にする。',
+    '- スラローム：12本・間隔0.6m・全長6.6m。angle はポールが並ぶ列の向き（長さ方向）。x,y は12本の中央。',
+    '- Aフレーム3.7m、ドッグウォーク11.2m（登り3.7m＋平坦3.8m＋下り3.7m）、シーソー3.66m、トンネル直径0.6m。長いコンタクトは写真の両端を読み、リンク内に収まる向きにする。',
+    '- トンネルは入口 s と出口 e の座標、bend は s→e の弦の左側への膨らみ（-3〜3m、まっすぐ0）。写真で見える両端の向きから s/e を決める。',
+    '- 障害物の縁どうしは1.5m以上離す（ドッグウォークの下をくぐるトンネルなど、写真で明らかに交差している組合せは例外）。',
+    '- 隣り合う障害物の直線距離は5〜7mが目安。写真から極端に近い・重なる配置になったら、この範囲に寄せて補正する。',
+    '- 最後に counts と obstacles の件数、すべての座標がリンク内か、スラローム12本=6.6m・ハードル1.2mの向きが写真と合うかを検算し、その結果を analysis.checks に書く。',
+    '',
+    '【JKC/FCI標準の実寸（配置の目安）】',
+    'ハードル：バー1.2m・ウイング込み約2.5〜3m／Aフレーム：長さ3.7m／ドッグウォーク：長さ11.2m／シーソー：長さ3.66m／スラローム：12本・間隔0.6m・全長6.6m／トンネル：直径0.6m',
+    '',
+    '【このリンク】',
+    estRing ? '- リンクサイズは写真の外周からも推定し、ring に実測値（目安 ' + w + '×' + h + 'm）を書く。'
+            : '- 幅 ' + w + 'm × 奥行 ' + h + 'm（この寸法のリンクとして配置し、ring もこの値のまま書く）。',
     '',
     '【出力ルール】',
     '- 返答はJSONオブジェクト1つだけ。前置き・説明・Markdownのコードフェンス（```）は禁止。',
     '- 数値はメートル単位の数値（例 3.6）。"3.6"のような文字列にしない。',
+    '- analysis は日本語の短い文でよい（長くしすぎない）。',
     '- 障害物が1つも判別できなければ obstacles を空配列にし、note に理由を書く。',
-    '- 位置や角度に自信がない障害物があれば、note に短く書く（例："右奥のバーは角度が推定です"）。',
+    '- 位置や角度に自信がない障害物があれば note に短く書く（例："右奥のバーは角度が推定です"）。',
     '',
-    '【スキーマ】',
-    '{"title":"写真から作成","ring":{"w":' + w + ',"h":' + h + '},"obstacles":[{"id":"o1","type":"hurdle","x":3.6,"y":7.4,"angle":14,"length":1.2},{"id":"o2","type":"tunnel","s":{"x":6.0,"y":21.5},"e":{"x":8.0,"y":26.0},"bend":0.3,"width":0.6}],"sequence":["o1","o2"]}',
-    '',
-    '【座標系】',
-    '- リンクの左下が原点(0,0)。xはリンクの横方向（右へ増える）、yは奥方向（リンクの奥へ増える）。単位はm。',
-    '- 0 <= x <= リンク幅、0 <= y <= リンク奥行 の範囲に必ず収める。',
-    '- angle は東（x軸のプラス方向）を0°とし、上から見て反時計回り（deg）。ハードルなどはバー方向が長辺。',
+    '【スキーマ（この順番で。analysis を先頭に）】',
+    '{"analysis":{"link_edges":{"front_y0":"手前の目印","back_yh":"奥の目印","left_x0":"左の目印","right_xw":"右の目印"},' +
+      '"photos":[{"no":1,"from":"南西","covers":"リンク全体"}],' +
+      '"counts":{"hurdle":0,"wall":0,"aframe":0,"dogwalk":0,"seesaw":0,"tire":0,"tunnel":0,"slalom":0,"longjump":0},' +
+      '"checks":"counts合計=obstacles数、スラローム12本=6.6m、バーの向き、1.5m離隔の検算結果"},' +
+      '"title":"写真から作成","ring":{"w":' + w + ',"h":' + h + '},' +
+      '"obstacles":[{"id":"o1","type":"hurdle","x":3.6,"y":7.4,"angle":14,"length":1.2},' +
+      '{"id":"o2","type":"tunnel","s":{"x":6,"y":21.5},"e":{"x":8,"y":26},"bend":0.3,"width":0.6}],' +
+      '"sequence":["o1","o2"],"note":""}',
     '',
     '【type（この9種類だけ）】',
-    'hurdle=ハードル（バー幅 length=1.2）, wall=ウォール, aframe=Aフレーム(length 3.7), dogwalk=ドッグウォーク(length 11.2), seesaw=シーソー(length 3.66), tire=タイヤ, slalom=スラローム(count 12, spacing 0.6), longjump=ロングジャンプ, tunnel=トンネル',
+    'hurdle=ハードル（バー1.2m）, wall=ウォール, aframe=Aフレーム, dogwalk=ドッグウォーク, seesaw=シーソー, tire=タイヤ, slalom=スラローム, longjump=ロングジャンプ, tunnel=トンネル',
     '- 二重ハードル（スプレッド）も hurdle、ウォールは wall として扱う。',
     '- tunnel は中心ではなく入口 s と出口 e の座標で表す。bend は s→e の弦の左側への膨らみ（-3〜3m、まっすぐなら0）。',
     '- slalom は x,y（中央）、angle（ポールが並ぶ向き）、count=12、spacing=0.6。',
     '- すべての障害物に id（o1,o2,…）を振る。name は任意（"左南ハードル"など短く）。',
     '',
-    '【読み取りのしかた】',
-    '- 写真は地面の高さから撮っているので遠近で歪む。まずリンクの外周（白線・フェンス・地面の境界・周囲の目印）からリンクの四隅と向きを決め、その中に障害物を置く。',
-    '- 複数枚あるときは同じ障害物を突き合わせて位置を決める。写っていない範囲を推測で埋めず、写っている障害物だけを出す。',
-    '- 障害物の種類と本数を数えることを最優先する（ハードルの本数、トンネルの本数、コンタクト3種など）。',
-    '- コース順の番号札（1,2,3…）が見えていれば、その順に sequence へ id を並べる。見えていなければ sequence は空配列。',
-    '- 隣り合う障害物の直線距離は通常5〜7m、障害物同士は1.5m以上離す。写真から極端に近い/重なる配置になったらその程度に補正する。',
-    '- title は短く（例 "写真から作成 12/5"）。大会名などが分からなければ "写真から作成"。',
+    '【コース順】',
+    '- 番号札（1,2,3…）が見えていれば、その順に sequence へ id を並べる。見えていなければ sequence は空配列。',
+    '- 障害物の raw に number を入れる必要はない（sequence で表す）。',
     '',
-    '【このリンク】幅 ' + w + 'm × 奥行 ' + h + 'm',
     '【写真】' + imgCount + '枚',
     '【撮影メモ】' + (memo || 'なし')
   ].join('\n');
@@ -2140,7 +2249,7 @@ function httpTitle(status){
 
 function fetchJson(url, opts){
   var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 120000) : null;
+  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 180000) : null;
   if(ctrl) opts.signal = ctrl.signal;
   return fetch(url, opts).then(function(res){
     if(timer) clearTimeout(timer);
@@ -2184,7 +2293,7 @@ function callProvider(key, model, prompt, images){
     });
     var gbody = JSON.stringify({
       contents: [{ role:'user', parts: parts }],
-      generationConfig: { temperature: 0.2, responseMimeType: 'application/json', maxOutputTokens: 8192 }
+      generationConfig: { temperature: 0.1, responseMimeType: 'application/json', maxOutputTokens: 8192 }
     });
     var postGemini = function(m){
       var gurl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent';
@@ -2233,7 +2342,7 @@ function callProvider(key, model, prompt, images){
         model: model,
         messages: [{ role:'user', content: content }],
         response_format: { type:'json_object' },
-        max_completion_tokens: 6000
+        max_completion_tokens: 8192
       })
     }).then(function(data){
       var ch = (data.choices || [])[0];
@@ -2260,7 +2369,7 @@ function callProvider(key, model, prompt, images){
     },
     body: JSON.stringify({
       model: model,
-      max_tokens: 5000,
+      max_tokens: 8192,
       messages: [{ role:'user', content: acontent }]
     })
   }).then(function(data){
@@ -2272,22 +2381,65 @@ function callProvider(key, model, prompt, images){
 }
 
 /* ---- 返ってきたJSONの解釈 ---- */
+/* 文字列の中の波かっこに惑わされずに、最初のJSONオブジェクトを切り出す。
+   前置き・```json フェンス・後ろの説明文があっても読めるようにする。 */
+function extractFirstJsonObject(text){
+  var t = String(text || '');
+  for(var i = 0; i < t.length; i++){
+    if(t.charAt(i) !== '{') continue;
+    var depth = 0, inStr = false, esc = false;
+    for(var j = i; j < t.length; j++){
+      var c = t.charAt(j);
+      if(inStr){
+        if(esc){ esc = false; }
+        else if(c === '\\'){ esc = true; }
+        else if(c === '"'){ inStr = false; }
+        continue;
+      }
+      if(c === '"'){ inStr = true; }
+      else if(c === '{'){ depth++; }
+      else if(c === '}'){
+        depth--;
+        if(depth === 0){
+          var body = t.slice(i, j + 1);
+          try { return { obj: JSON.parse(body), text: body }; } catch(e){}
+          try { return { obj: JSON.parse(body.replace(/,\s*([}\]])/g, '$1')), text: body }; } catch(e){}
+          break; /* この { は失敗。次の { から試す */
+        }
+      }
+    }
+  }
+  return null;
+}
+
 function parseCourseJson(text){
-  var t = String(text || '').trim();
-  if(!t) throw aiFail('AIの応答が空でした', 'もう一度お試しください。');
-  t = t.replace(/^```[a-zA-Z]*\s*/, '').replace(/```\s*$/, '').trim();
-  var a = t.indexOf('{'), b = t.lastIndexOf('}');
-  var ar = t.indexOf('['), br = t.lastIndexOf(']');
-  if((a < 0 || b <= a) && ar >= 0 && br > ar){
-    try { return { obstacles: JSON.parse(t.slice(ar, br+1)) }; } catch(e){}
+  var raw = String(text || '').replace(/^\uFEFF/, '').trim();
+  if(!raw) throw aiFail('AIの応答が空でした', 'もう一度お試しください。');
+  var noFence = raw.replace(/```[a-zA-Z0-9_\-]*\s*/g, '').replace(/```/g, '').trim();
+
+  /* 1) そのままJSON */
+  try {
+    var direct = JSON.parse(noFence);
+    if(direct && typeof direct === 'object') return direct;
+  } catch(e){}
+
+  /* 2) 前置き・後書き・フェンス付き → 最初のJSONオブジェクトを切り出す */
+  var found = extractFirstJsonObject(noFence) || extractFirstJsonObject(raw);
+  if(found) return found.obj;
+
+  /* 3) オブジェクトではなく配列だけが返った場合 */
+  var ar = raw.indexOf('['), br = raw.lastIndexOf(']');
+  if(ar >= 0 && br > ar){
+    try {
+      var arr = JSON.parse(raw.slice(ar, br + 1));
+      if(Array.isArray(arr)) return { obstacles: arr };
+    } catch(e){}
   }
-  if(a < 0 || b <= a) throw aiFail('コース図のJSONが返ってきませんでした', 'AIがJSON以外の文章を返しました。もう一度お試しください。', t.slice(0, 400));
-  var body = t.slice(a, b+1);
-  try { return JSON.parse(body); }
-  catch(e){
-    try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1')); }
-    catch(e2){ throw aiFail('AIの返答JSONが壊れていました', 'もう一度お試しください。直らなければモデルを変えてみてください。', String(e.message || e) + '\n' + body.slice(0, 300)); }
+
+  if(noFence.indexOf('{') < 0 || noFence.lastIndexOf('}') <= noFence.indexOf('{')){
+    throw aiFail('コース図のJSONが返ってきませんでした', 'AIがJSON以外の文章を返しました。もう一度お試しください。', raw.slice(0, 400));
   }
+  throw aiFail('AIの返答JSONが壊れていました', 'もう一度お試しください。直らなければモデルを変えてみてください。', raw.slice(0, 400));
 }
 
 var TYPE_MAP = {};
@@ -2543,7 +2695,7 @@ function openPhotoSheet(){
     setPhotoDone(false);
   }
   $('photoMemo').value = '';
-  $('photoRingSize').textContent = S.ring.w + '×' + S.ring.h + 'm';
+  renderPhotoCfg();
   syncAiStatus();
   $('photoSheet').classList.remove('hidden');
 }

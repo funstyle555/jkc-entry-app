@@ -333,10 +333,10 @@
 
     <div class="card">
       <h3>📷 進行表・出走表を読み取る<span class="hint2" id="aiState"></span></h3>
-      <p class="hint">進行予定表やゼッケン表の写真を撮るか選ぶと、AI（Gemini）がリンク・クラス・頭数・ゼッケン範囲・開始時刻を読み取ります。複数枚まとめて選べます。</p>
+      <p class="hint">進行予定表やゼッケン表の写真・PDFを選ぶと、AI（Gemini）がリンク・クラス・頭数・ゼッケン範囲・開始時刻を読み取ります。複数まとめて選べます。</p>
       <div class="airow">
         <button class="btn" id="btnCam">📷 カメラで撮る</button>
-        <button class="btn" id="btnAlbum">🖼️ アルバムから</button>
+        <button class="btn" id="btnAlbum">🖼️ アルバム・PDFから</button>
       </div>
       <button class="btn ghost block sm" id="btnSample">🧪 テスト用サンプル進行表を読み込む</button>
       <div id="aiKeyInline" hidden style="margin-top:9px">
@@ -347,7 +347,7 @@
       <div class="aistat" id="aiStat"></div>
       <div id="aiPreview"></div>
       <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
-      <input type="file" id="fileAlbum" accept="image/*" multiple hidden>
+      <input type="file" id="fileAlbum" accept="image/*,application/pdf" multiple hidden>
     </div>
 
     <div class="card">
@@ -998,7 +998,8 @@ function timelineHtml(link){
     if(live){
       if(live.state === "done" || i < live.idx) state = "done";
       else if(i === live.idx && live.state === "live"){ state = "live"; zk = live.zekken; }
-      else state = "next";
+      else if(i === live.idx) state = "next";
+      else state = "later";
     }
     var kindCls = c.kind === "AG" ? "ag" : (c.kind === "BEG" ? "beg" : (c.kind === "JP" ? "jp" : "flat"));
     var kindLabel = c.kind === "AG" ? "AG" : (c.kind === "JP" ? "JP" : (c.kind === "BEG" ? "ビギナー" : "その他"));
@@ -1011,7 +1012,8 @@ function timelineHtml(link){
     var rt;
     if(state === "live") rt = '<span class="big on">▶ ' + zk + "番</span><span class=\"live\">走行中</span>";
     else if(state === "done") rt = '<span class="big">済</span>';
-    else rt = '<span class="big">次</span>待ち';
+    else if(state === "next") rt = '<span class="big">次</span>';
+    else rt = "";
     var cls2 = state === "live" ? "on" : "";
     return '<div class="tl ' + state + '">' +
       '<div class="st">' + fmt(r.start) + "<small>開始</small></div>" +
@@ -1413,8 +1415,20 @@ function renderAiState(){
     : "APIキーが未設定です。上の枠に入れるか、「⚙️ 保存」タブの AI設定 から入れてください（コース図アプリで設定済みなら入力不要です）。";
 }
 
-/* 画像を長辺1600pxのJPEGへ */
-function fileToJpeg(file){
+/* 写真は長辺1600pxのJPEGへ。PDFはそのまま（GeminiはPDF入力に対応） */
+function prepareFile(file){
+  if(/^application\/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name || "")){
+    if(file.size > 9 * 1024 * 1024) return Promise.reject(new Error("PDFが大きすぎます（9MBまで）。印刷して写真で撮るか、ページを分けてください。"));
+    return new Promise(function(resolve, reject){
+      var rd = new FileReader();
+      rd.onload = function(){
+        var s = String(rd.result || "");
+        resolve({ base64: s.split(",")[1] || "", mime: "application/pdf" });
+      };
+      rd.onerror = function(){ reject(new Error("PDFを読めませんでした")); };
+      rd.readAsDataURL(file);
+    });
+  }
   return new Promise(function(resolve, reject){
     var img = new Image();
     var url = URL.createObjectURL(file);
@@ -1430,7 +1444,7 @@ function fileToJpeg(file){
         ctx.drawImage(img, 0, 0, cv.width, cv.height);
         var dataUrl = cv.toDataURL("image/jpeg", 0.82);
         URL.revokeObjectURL(url);
-        resolve({ dataUrl: dataUrl, base64: dataUrl.split(",")[1] });
+        resolve({ dataUrl: dataUrl, base64: dataUrl.split(",")[1], mime: "image/jpeg" });
       }catch(e){ URL.revokeObjectURL(url); reject(e); }
     };
     img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("画像を読めませんでした")); };
@@ -1441,7 +1455,7 @@ function fileToJpeg(file){
 function aiPrompt(){
   return [
     "あなたはJKCアジリティー競技会の進行表（進行予定表・ゼッケン表）を読み取るアシスタントです。",
-    "添付の写真（複数枚）から、リンクごと・クラスごとの出走予定を読み取り、JSONだけを返してください。",
+    "添付の写真・PDF（複数可）から、リンクごと・クラスごとの出走予定を読み取り、JSONだけを返してください。",
     "",
     "【読み取りルール】",
     "- リンクは「Aリンク」「Bリンク」などの見出しで分ける。見出しが無ければAから順に付ける。",
@@ -1471,7 +1485,7 @@ function stripJson(text){
 function callGemini(model, key, prompt, images, retried){
   var parts = [{ text: prompt }];
   images.forEach(function(img){
-    parts.push({ inline_data: { mime_type: "image/jpeg", data: img.base64 } });
+    parts.push({ inline_data: { mime_type: img.mime || "image/jpeg", data: img.base64 } });
   });
   var body = JSON.stringify({
     contents: [{ role: "user", parts: parts }],
@@ -1544,14 +1558,14 @@ function readPhotos(files){
   aiBusy = true;
   var prog = $("#aiProg"), bar = $("#aiProg i");
   prog.hidden = false; bar.style.width = "6%";
-  $("#aiStat").innerHTML = "写真を準備しています…";
+  $("#aiStat").innerHTML = "読み取り用に準備しています…";
   $("#aiPreview").innerHTML = "";
 
   var images = [];
   var chain = Promise.resolve();
   list.forEach(function(f, i){
     chain = chain.then(function(){
-      return fileToJpeg(f).then(function(img){
+      return prepareFile(f).then(function(img){
         images.push(img);
         bar.style.width = Math.round(8 + (i + 1) / list.length * 40) + "%";
       });
@@ -1559,7 +1573,7 @@ function readPhotos(files){
   });
 
   chain.then(function(){
-    $("#aiStat").innerHTML = "AIが進行表を読み取っています…（" + images.length + "枚）";
+    $("#aiStat").innerHTML = "AIが進行表を読み取っています…（" + images.length + "件）";
     bar.style.width = "55%";
     return callGeminiWithFallback(geminiModel(), key, aiPrompt(), images);
   }).then(function(txt){

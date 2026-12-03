@@ -47,6 +47,15 @@
     font-size:11px; margin:5px 0 0; opacity:.86; white-space:nowrap;
     overflow:hidden; text-overflow:ellipsis;
   }
+  .hdrkey{
+    position:relative; flex:none; margin-left:auto; width:34px; height:34px; padding:0;
+    border-radius:10px; border:1px solid rgba(255,255,255,.75); background:#fff; color:var(--brand-d);
+    font-size:15px; line-height:1; cursor:pointer; box-shadow:0 1px 7px rgba(0,0,0,.18);
+    display:inline-flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent;
+  }
+  .hdrkey:active{background:#f7e7d3}
+  .hdrkey .kd{position:absolute; top:3px; right:3px; width:8px; height:8px; border-radius:99px; background:#d1493f; border:1.5px solid #fff}
+  .hdrkey.on .kd{background:#12916f}
 
   /* ===== タブ ===== */
   .tabs{
@@ -220,6 +229,41 @@
 
   .airow{display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:7px}
   .aistat{font-size:11px; color:var(--muted); line-height:1.55; margin-top:7px}
+
+  /* AI設定（コース図・申込書メーカーと同じ操作感） */
+  .aistatus{
+    display:flex; align-items:center; gap:8px; width:100%; text-align:left; font-family:inherit;
+    appearance:none; border:1px dashed #dcc5a8; background:#fffaf4; color:var(--ink);
+    border-radius:11px; padding:8px 10px; margin:0 0 9px; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  }
+  .aistatus .dot{width:8px; height:8px; border-radius:99px; background:#d1493f; flex:none; margin:0 2px}
+  .aistatus.on{border-style:solid; border-color:#e8d2b2; background:#fdf3e6}
+  .aistatus.on .dot{background:#12916f}
+  .aistatus .tx{flex:1; min-width:0}
+  .aistatus .tx b{display:block; font-size:12.5px; font-weight:800; color:#4a2d10; line-height:1.35}
+  .aistatus .tx span{display:block; font-size:11px; color:#7c6b58; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.35}
+  .aistatus .as-go{flex:none; font-size:11px; font-weight:800; color:var(--brand-d); background:#fff; border:1px solid var(--brand-line); border-radius:999px; padding:5px 10px; white-space:nowrap}
+  .aimodel{border:1px solid #ecf1f3; border-radius:10px; padding:8px 9px 7px; margin:0 0 9px; background:#fbfcfc}
+  .aimodel .aimrow{display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; font-size:11.5px; line-height:1.35}
+  .aimodel .aimrow .k{font-size:10px; font-weight:800; color:var(--muted); letter-spacing:.02em}
+  .aimodel .aimrow b{font-weight:800; word-break:break-all}
+  .aimodel .aimrow .n{font-size:10px; color:var(--muted)}
+  .mchips{display:flex; gap:6px; flex-wrap:wrap; margin-top:7px}
+  .mchip{
+    appearance:none; font-family:inherit; font-size:11px; font-weight:700; padding:5px 9px; border-radius:999px;
+    background:#f2f6f7; border:1px solid #dce6e9; color:#3d5059; cursor:pointer; line-height:1.3; -webkit-tap-highlight-color:transparent;
+  }
+  .mchip.on{background:var(--brand); border-color:var(--brand); color:#fff}
+  .mchip .mnote{font-weight:600; font-size:10px; color:#7b8a92; margin-left:5px}
+  .mchip.on .mnote{color:#fbe7cf}
+  .keyrow{display:flex; gap:6px; align-items:stretch}
+  .keyrow input{flex:1; min-width:0}
+  .keyrow .eye{flex:none; appearance:none; border:1px solid #d6dde1; background:#fff; border-radius:8px; padding:0 11px; font-size:14px; cursor:pointer}
+  .shead{display:flex; align-items:center; gap:8px; margin-bottom:7px}
+  .shead h3{margin:0; flex:1; min-width:0}
+  .shead .x{flex:none; appearance:none; border:1px solid #e2e8ea; background:#fff; color:#4c5a63; border-radius:999px; font-size:12px; font-weight:700; padding:5px 11px; cursor:pointer}
+  .sheet-err{background:#fdeceb; border:1px solid #f3c8c3; color:#8a2c22; font-size:11.5px; border-radius:8px; padding:7px 9px; margin:0 0 9px; line-height:1.5}
+  .aistate2{font-size:11px; color:#6d5c49; margin:9px 0 0; background:#fbf7f1; border-radius:8px; padding:6px 8px; line-height:1.5}
   .aistat b{color:#3f4b53}
   .progbar{height:5px; border-radius:3px; background:#eef2f4; overflow:hidden; margin-top:7px}
   .progbar i{display:block; height:100%; width:0; background:var(--brand); transition:width .25s}
@@ -263,6 +307,9 @@
   <div class="hrow">
     <a class="homebtn" href="../" aria-label="ツール一覧（トップ）へ戻る"><span class="ar" aria-hidden="true">←</span>トップ</a>
     <h1><span class="ti" aria-hidden="true">⏱️</span>競技会タイムキーパー</h1>
+    <button type="button" class="hdrkey" id="aiHeaderBtn" aria-label="AI設定（APIキー・AIモデル）を開く" aria-haspopup="dialog">
+      <span aria-hidden="true">🔑</span><span class="kd" id="aiHeaderDot" aria-hidden="true"></span>
+    </button>
   </div>
   <p class="hsub" id="hdSub">進行表を読み込むと、あと何頭・何時ごろ出走かが分かります</p>
 </header>
@@ -333,16 +380,21 @@
 
     <div class="card">
       <h3>📷 進行表・出走表を読み取る<span class="hint2" id="aiState"></span></h3>
-      <p class="hint">進行予定表やゼッケン表の写真・PDFを選ぶと、AI（Gemini）がリンク・クラス・頭数・ゼッケン範囲・開始時刻を読み取ります。複数まとめて選べます。</p>
+      <p class="hint">進行予定表やゼッケン表の写真・PDFを選ぶと、AIがリンク・クラス・頭数・ゼッケン範囲・開始時刻を読み取ります。複数まとめて選べます。</p>
+      <button type="button" class="aistatus" id="aiStrip" aria-haspopup="dialog">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="tx"><b class="as-title">AI未設定</b><span class="as-sub">タップしてAPIキーを設定（Geminiは無料）</span></span>
+        <span class="as-go">設定する</span>
+      </button>
+      <div class="aimodel">
+        <div class="aimrow"><span class="k">AIモデル</span><b id="aiModelNow">gemini-3.8-flash</b><span class="n" id="aiModelNote"></span></div>
+        <div class="mchips" id="aiModelChips"></div>
+      </div>
       <div class="airow">
         <button class="btn" id="btnCam">📷 カメラで撮る</button>
         <button class="btn" id="btnAlbum">🖼️ アルバム・PDFから</button>
       </div>
       <button class="btn ghost block sm" id="btnSample">🧪 テスト用サンプル進行表を読み込む</button>
-      <div id="aiKeyInline" hidden style="margin-top:9px">
-        <label class="fld"><span>Gemini APIキー（初回だけ）</span><input type="password" id="aiKey2" placeholder="AIza…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-        <button class="btn sm" id="btnAiSave2" style="margin-top:7px">キーを保存</button>
-      </div>
       <div class="progbar" id="aiProg" hidden><i></i></div>
       <div class="aistat" id="aiStat"></div>
       <div id="aiPreview"></div>
@@ -386,15 +438,14 @@
     </div>
 
     <div class="card">
-      <h3>🔑 AI設定（Gemini）<span class="hint2" id="aiKeyState"></span></h3>
-      <p class="hint">コース図・申込書メーカーと同じAPIキー（<code>funstyle_course_ai_v1</code>）を共有します。コース図アプリで設定済みなら再入力は不要です。</p>
-      <label class="fld" style="margin-bottom:7px"><span>APIキー</span><input type="password" id="aiKey" placeholder="AIza…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <label class="fld"><span>モデル</span><input type="text" id="aiModel" placeholder="gemini-3.8-flash" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <div class="btnrow" style="margin-top:9px">
-        <button class="btn sm" id="btnAiSave">保存する</button>
-        <button class="btn sm ghost" id="btnAiClear">キーを削除</button>
-      </div>
-      <p class="hint" style="margin:8px 0 0">キーは <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> で取得できます。写真とキーは選んだAI提供元へ直接送られ、このアプリのサーバーはありません。</p>
+      <h3>🔑 AI設定（進行表の読み取り）<span class="hint2" id="aiKeyState"></span></h3>
+      <p class="hint">コース図・申込書メーカーと同じAPIキー（<code>funstyle_course_ai_v1</code>）を共有します。どれか1つで設定すれば、ほかのアプリでもそのまま使えます。</p>
+      <button type="button" class="aistatus" id="aiStrip2" aria-haspopup="dialog">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="tx"><b class="as-title">AI未設定</b><span class="as-sub">タップしてAPIキーを設定（Geminiは無料）</span></span>
+        <span class="as-go">設定する</span>
+      </button>
+      <p class="hint" style="margin:0">いまのモデル: <b id="aiModelState">—</b></p>
     </div>
 
     <div class="card">
@@ -415,6 +466,40 @@
 
 <footer class="note">Funstyle！　入力した内容はこの端末のブラウザ内に保存されます。<br>写真のAI読み取りを使うときだけ、写真とAPIキーが選択したAI提供元へ直接送られます。</footer>
 
+<!-- ================= AI設定シート（コース図・申込書メーカーと同じ設定を共有） ================= -->
+<div class="ovl" id="aiOvl">
+  <div class="sheet" id="aiSheet" role="dialog" aria-modal="true" aria-labelledby="aiSheetTitle">
+    <div class="shead">
+      <h3 id="aiSheetTitle">🔑 AI設定</h3>
+      <button type="button" class="x" id="aiClose">閉じる</button>
+    </div>
+    <p class="hint" style="margin:0 0 9px">進行表を読み取るAIの設定です。<b>コース図アプリ・申込書メーカーと同じ設定</b>を、この端末内で共有します（どれか1つで設定すればOK）。</p>
+    <p class="sheet-err" id="aiSheetErr" hidden></p>
+    <label class="fld"><span>AI提供元</span>
+      <select id="aiProvider">
+        <option value="gemini">Google Gemini（おすすめ・無料枠あり）</option>
+        <option value="anthropic">Anthropic Claude（有料）</option>
+        <option value="openai">OpenAI（有料・ブラウザからは繋がらない場合あり）</option>
+      </select>
+    </label>
+    <label class="fld"><span>モデル</span><input type="text" id="aiModel" placeholder="gemini-3.8-flash" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <div class="mchips" id="aiModelChipsS"></div>
+    <label class="fld" style="margin-top:10px"><span>APIキー</span>
+      <div class="keyrow">
+        <input type="password" id="aiKey" placeholder="APIキーを貼り付け" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button type="button" class="eye" id="aiEye" aria-label="APIキーを表示">👁</button>
+      </div>
+    </label>
+    <p class="hint" id="aiKeyHelp" style="margin:6px 0 0"></p>
+    <div class="btnrow" style="margin-top:11px">
+      <button class="btn sm" id="aiSave">保存する</button>
+      <button class="btn sm ghost" id="aiClear">キーを削除</button>
+    </div>
+    <p class="aistate2" id="aiSheetState"></p>
+    <p class="hint" style="margin:8px 0 0">🔒 キーはこの端末のブラウザ内にのみ保存され、選んだAI提供元へ直接送られます。無料枠はGoogleの製品改善に使われるため、個人情報を含む写真は有料枠が安心です。この端末を人に貸すときは<b>キーを削除</b>で消してください。</p>
+  </div>
+</div>
+
 <div class="ovl" id="ovl">
   <div class="sheet" id="sheet"></div>
 </div>
@@ -431,7 +516,6 @@
 
 var STORE_KEY = "funstyle_timer_v1";
 var AI_KEY = "funstyle_course_ai_v1";      /* コース図・申込書メーカーと共通 */
-var DEFAULT_MODEL = "gemini-3.8-flash";
 
 /* ---------------- ユーティリティ ---------------- */
 function $(sel, root){ return (root || document).querySelector(sel); }
@@ -1393,47 +1477,214 @@ $("#btnAddLink").addEventListener("click", function(){
   toast(name + "リンクを追加しました");
 });
 
-/* ---------------- AI読み取り ---------------- */
-function aiCfg(){
+/* ---------------- AI読み取り・AI設定（コース図・申込書メーカーと共通のキー） ---------------- */
+var AI_PROVIDERS = {
+  gemini: {
+    label: "Google Gemini", free: "無料枠あり",
+    models: ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"],
+    modelNotes: { "gemini-3.8-flash": "標準・おすすめ", "gemini-4-hydrogen": "高精度", "gemini-3.5-flash-lite": "軽量・高速" },
+    keyUrl: "https://aistudio.google.com/apikey",
+    keyHelp: "Google AI Studio（aistudio.google.com/apikey）で無料で取得できます。"
+  },
+  anthropic: {
+    label: "Anthropic Claude", free: "有料",
+    models: ["claude-sonnet-4-20250514", "claude-sonnet-4-5-20250929", "claude-3-7-sonnet-latest"],
+    keyUrl: "https://console.anthropic.com/settings/keys",
+    keyHelp: "Anthropic Console（console.anthropic.com/settings/keys）で取得できます（従量課金）。"
+  },
+  openai: {
+    label: "OpenAI", free: "有料",
+    models: ["gpt-4o", "gpt-4.1", "gpt-5"],
+    keyUrl: "https://platform.openai.com/api-keys",
+    keyHelp: "OpenAI Platform（platform.openai.com/api-keys）で取得できます（従量課金）。<br><b>注意：</b>OpenAIはブラウザからの直接呼び出しを制限しているため、このアプリからは通信できない場合があります（その場合はGeminiやClaudeをお使いください）。"
+  }
+};
+/* 廃止された Gemini モデル名を現行モデルへ置き換える（コース図アプリと同じ規則） */
+var GEMINI_ALIAS = {
+  "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
+  "gemini-2.0-flash-lite": "gemini-3.5-flash-lite"
+};
+function aiDefaultModel(p){ return AI_PROVIDERS[p].models[0]; }
+function aiMigrateModel(m){
+  var s = String(m == null ? "" : m).trim();
+  if(!s) return s;
+  var low = s.toLowerCase();
+  if(GEMINI_ALIAS[low]) return GEMINI_ALIAS[low];
+  if(/^gemini-(1|2)(\.\d+)?-/.test(low)) return aiDefaultModel("gemini");
+  return s;
+}
+
+var aiCfg = { provider: "gemini", models: {}, keys: {} };
+var sheetProvider = "gemini";
+function loadAiCfg(){
+  aiCfg.provider = "gemini";
+  Object.keys(AI_PROVIDERS).forEach(function(p){ aiCfg.models[p] = AI_PROVIDERS[p].models[0]; aiCfg.keys[p] = ""; });
   try{
-    var d = JSON.parse(localStorage.getItem(AI_KEY) || "{}") || {};
-    return d;
-  }catch(e){ return {}; }
+    var raw = localStorage.getItem(AI_KEY);
+    if(raw){
+      var d = JSON.parse(raw) || {};
+      if(d.provider && AI_PROVIDERS[d.provider]) aiCfg.provider = d.provider;
+      if(d.models && typeof d.models === "object"){
+        Object.keys(AI_PROVIDERS).forEach(function(p){ if(typeof d.models[p] === "string" && d.models[p]) aiCfg.models[p] = d.models[p]; });
+      }
+      if(d.keys && typeof d.keys === "object"){
+        Object.keys(AI_PROVIDERS).forEach(function(p){ if(typeof d.keys[p] === "string") aiCfg.keys[p] = d.keys[p]; });
+      }
+    }
+  }catch(e){ console.warn("AI設定の読み込みに失敗", e); }
+  var migrated = aiMigrateModel(aiCfg.models.gemini);
+  if(migrated && migrated !== aiCfg.models.gemini){ aiCfg.models.gemini = migrated; persistAiCfg(); }
 }
-function geminiKey(){
-  var d = aiCfg();
-  return (d.keys && d.keys.gemini) ? String(d.keys.gemini) : "";
+/* 保存はコース図・申込書メーカーと同じ形（provider / models / keys）を保ち、他の項目は壊さない */
+function persistAiCfg(){
+  try{
+    var d = {};
+    try{ d = JSON.parse(localStorage.getItem(AI_KEY) || "{}") || {}; }catch(e){ d = {}; }
+    d.provider = aiCfg.provider;
+    d.models = d.models || {};
+    d.keys = d.keys || {};
+    Object.keys(AI_PROVIDERS).forEach(function(p){
+      d.models[p] = aiCfg.models[p];
+      d.keys[p] = aiCfg.keys[p];
+    });
+    localStorage.setItem(AI_KEY, JSON.stringify(d));
+  }catch(e){ console.warn("AI設定を保存できません", e); }
 }
-function geminiModel(){
-  var d = aiCfg();
-  var m = (d.models && d.models.gemini) ? String(d.models.gemini) : DEFAULT_MODEL;
-  return m || DEFAULT_MODEL;
+function aiMeta(){ return AI_PROVIDERS[aiCfg.provider]; }
+function aiActiveKey(){ return String(aiCfg.keys[aiCfg.provider] || "").trim(); }
+function aiActiveModel(){
+  var p = aiCfg.provider, m = String(aiCfg.models[p] || "").trim();
+  if(p === "gemini") m = aiMigrateModel(m);
+  return m || aiDefaultModel(p);
 }
-function saveGeminiKey(key, model){
-  var d = aiCfg();
-  d.keys = d.keys || {};
-  d.models = d.models || {};
-  var old = d.keys.gemini || "";
-  d.keys.gemini = key;
-  if(model) d.models.gemini = model;
-  if(!d.provider) d.provider = "gemini";
-  localStorage.setItem(AI_KEY, JSON.stringify(d));
-  return old !== key;
+function aiKeyTail(key){ return "…" + String(key || "").slice(-4); }
+
+function buildModelChips(box, models, notes, onPick){
+  if(!box) return;
+  box.innerHTML = "";
+  (models || []).forEach(function(m){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "mchip";
+    b.setAttribute("data-model", m);
+    b.appendChild(document.createTextNode(m));
+    if(notes && notes[m]){
+      var n = document.createElement("span");
+      n.className = "mnote";
+      n.textContent = notes[m];
+      b.appendChild(n);
+    }
+    b.addEventListener("click", function(){ onPick(m); });
+    box.appendChild(b);
+  });
 }
+function markModelChips(box, value){
+  if(!box) return;
+  $$(".mchip", box).forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-model") === value); });
+}
+function renderModelChips(){
+  var card = $("#aiModelChips");
+  if(card){
+    var meta = aiMeta();
+    buildModelChips(card, meta.models, meta.modelNotes, chooseModel);
+    markModelChips(card, aiActiveModel());
+  }
+  var sh = $("#aiModelChipsS");
+  if(sh){
+    var meta2 = AI_PROVIDERS[sheetProvider];
+    buildModelChips(sh, meta2.models, meta2.modelNotes, function(m){
+      var inp = $("#aiModel");
+      if(inp) inp.value = m;
+      markModelChips(sh, m);
+    });
+    var inp2 = $("#aiModel");
+    markModelChips(sh, (inp2 && inp2.value ? inp2.value.trim() : (aiCfg.models[sheetProvider] || meta2.models[0])));
+  }
+}
+function chooseModel(m){
+  if(!m) return;
+  var p = aiCfg.provider;
+  aiCfg.models[p] = (p === "gemini") ? aiMigrateModel(m) : m;
+  persistAiCfg();
+  renderAiState();
+  toast("AIモデルを " + aiActiveModel() + " にしました");
+}
+
 function renderAiState(){
-  var key = geminiKey();
-  $("#aiState").textContent = key ? "キー設定済み" : "キー未設定";
-  $("#aiKeyState").textContent = key ? "設定済み（…" + key.slice(-4) + "）" : "未設定";
-  var kEl = $("#aiKey");
-  if(kEl && !kEl.value) kEl.value = "";
-  var mEl = $("#aiModel");
-  if(mEl && !mEl.value) mEl.value = geminiModel();
-  var inl = $("#aiKeyInline");
-  if(inl) inl.hidden = !!key;
-  $("#aiStat").innerHTML = key
-    ? "モデル: <b>" + esc(geminiModel()) + "</b> ・ キーはこの端末にのみ保存されます。"
-    : "APIキーが未設定です。上の枠に入れるか、「⚙️ 保存」タブの AI設定 から入れてください（コース図アプリで設定済みなら入力不要です）。";
+  var p = aiCfg.provider, meta = AI_PROVIDERS[p], key = aiActiveKey(), model = aiActiveModel();
+  var title = key ? meta.label + " 設定済み" : "AI未設定";
+  var sub = key ? (model + " ・ キー " + aiKeyTail(key)) : "タップしてAPIキーを設定（Geminiは無料）";
+  ["aiStrip", "aiStrip2"].forEach(function(id){
+    var box = document.getElementById(id);
+    if(!box) return;
+    box.classList.toggle("on", !!key);
+    var t = box.querySelector(".as-title"), s = box.querySelector(".as-sub"), g = box.querySelector(".as-go");
+    if(t) t.textContent = title;
+    if(s) s.textContent = sub;
+    if(g) g.textContent = key ? "変更" : "設定する";
+  });
+  var hb = $("#aiHeaderBtn");
+  if(hb) hb.classList.toggle("on", !!key);
+  var hs = $("#aiState");
+  if(hs) hs.textContent = key ? ((p === "gemini" ? "Gemini" : meta.label) + " 設定済み") : "キー未設定";
+  var ks = $("#aiKeyState");
+  if(ks) ks.textContent = key ? "設定済み（" + aiKeyTail(key) + "）" : "未設定";
+  var ms = $("#aiModelState");
+  if(ms) ms.textContent = meta.label + " ・ " + model;
+  var now = $("#aiModelNow");
+  if(now) now.textContent = model;
+  var note = $("#aiModelNote");
+  if(note) note.textContent = (meta.modelNotes || {})[model] || "";
+  var st = $("#aiSheetState");
+  if(st) st.innerHTML = key
+    ? "いまの設定：<b>" + esc(meta.label) + "</b> ・ モデル <b>" + esc(model) + "</b> ・ キー " + esc(aiKeyTail(key)) + "（この端末に保存済み）"
+    : "いまの設定：<b>未設定</b>。キーを入れて「保存する」を押してください。";
+  renderModelChips();
+  var stat = $("#aiStat");
+  if(stat && !aiBusy){
+    stat.innerHTML = key
+      ? "AI: <b>" + esc(meta.label) + "</b> ・ モデル <b>" + esc(model) + "</b> ・ キーはこの端末にのみ保存されます。"
+      : "APIキーが未設定です。「🔑 AI設定」から入れてください（コース図アプリ・申込書メーカーで設定済みなら入力不要です）。";
+  }
 }
+
+/* ---- AI設定シート ---- */
+function aiFillSheet(){
+  var p = sheetProvider, meta = AI_PROVIDERS[p];
+  var sel = $("#aiProvider");
+  if(sel) sel.value = p;
+  var mi = $("#aiModel");
+  if(mi){
+    mi.value = aiCfg.models[p] || meta.models[0];
+    mi.placeholder = meta.models[0];
+  }
+  var ki = $("#aiKey");
+  if(ki){ ki.value = aiCfg.keys[p] || ""; ki.type = "password"; }
+  var eye = $("#aiEye");
+  if(eye){ eye.textContent = "👁"; eye.setAttribute("aria-label", "APIキーを表示"); }
+  var help = $("#aiKeyHelp");
+  if(help) help.innerHTML = meta.keyHelp + '<br><a href="' + meta.keyUrl + '" target="_blank" rel="noopener">キーを取得する → ' + meta.keyUrl.replace(/^https?:\/\//, "") + "</a>";
+  var err = $("#aiSheetErr");
+  if(err) err.hidden = true;
+  renderModelChips();
+  renderAiState();
+}
+function aiOpenSheet(msg){
+  sheetProvider = aiCfg.provider;
+  aiFillSheet();
+  var err = $("#aiSheetErr");
+  if(err && msg){ err.textContent = msg; err.hidden = false; }
+  $("#aiOvl").classList.add("on");
+  setTimeout(function(){
+    var k = $("#aiKey");
+    if(k && msg) k.focus();
+  }, 320);
+}
+function aiCloseSheet(){
+  $("#aiOvl").classList.remove("on");
+  renderAiState();
+}
+loadAiCfg();
 
 /* 写真は長辺1600pxのJPEGへ。PDFはそのまま（GeminiはPDF入力に対応） */
 function prepareFile(file){
@@ -1548,14 +1799,84 @@ function callGemini(model, key, prompt, images, retried){
   });
 }
 
-function callGeminiWithFallback(model, key, prompt, images){
+function aiHttpError(res, text, data){
+  var msg = (data && data.error) ? (typeof data.error === "string" ? data.error : (data.error.message || "")) : "";
+  if(!msg) msg = String(text || "").slice(0, 300);
+  var err = new Error(msg || ("HTTP " + res.status));
+  err.status = res.status;
+  return err;
+}
+
+function callOpenAI(model, key, prompt, images){
+  var content = [{ type: "text", text: prompt }];
+  images.forEach(function(img){
+    content.push({ type: "image_url", image_url: { url: "data:" + (img.mime || "image/jpeg") + ";base64," + img.base64, detail: "high" } });
+  });
+  return fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+    body: JSON.stringify({
+      model: model,
+      messages: [{ role: "user", content: content }],
+      response_format: { type: "json_object" },
+      max_completion_tokens: 8192
+    })
+  }).then(function(res){
+    return res.text().then(function(text){
+      var data = null;
+      try{ data = JSON.parse(text); }catch(e){}
+      if(!res.ok) throw aiHttpError(res, text, data);
+      var ch = (data && data.choices || [])[0];
+      if(!ch || !ch.message) throw new Error("AIの応答が空でした");
+      var c = ch.message.content;
+      var txt = Array.isArray(c) ? c.map(function(x){ return x.text || ""; }).join("") : (c || "");
+      if(!txt.trim()) throw new Error("AIの応答が空でした");
+      if(ch.finish_reason === "length") throw new Error("AIの返答が途中で切れました。写真の枚数を減らすか、モデルを変えてください。");
+      return txt;
+    });
+  });
+}
+
+function callAnthropic(model, key, prompt, images){
+  var content = images.map(function(img){
+    return { type: "image", source: { type: "base64", media_type: img.mime || "image/jpeg", data: img.base64 } };
+  });
+  content.push({ type: "text", text: prompt });
+  return fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+    },
+    body: JSON.stringify({ model: model, max_tokens: 8192, messages: [{ role: "user", content: content }] })
+  }).then(function(res){
+    return res.text().then(function(text){
+      var data = null;
+      try{ data = JSON.parse(text); }catch(e){}
+      if(!res.ok) throw aiHttpError(res, text, data);
+      var txt = ((data && data.content) || []).filter(function(x){ return x.type === "text"; }).map(function(x){ return x.text || ""; }).join("");
+      if(!txt.trim()) throw new Error("AIの応答が空でした");
+      if(data.stop_reason === "max_tokens") throw new Error("AIの返答が途中で切れました。写真の枚数を減らすか、モデルを変えてください。");
+      return txt;
+    });
+  });
+}
+
+function callAI(key, model, prompt, images){
+  var p = aiCfg.provider;
+  if(p === "openai") return callOpenAI(model, key, prompt, images);
+  if(p === "anthropic") return callAnthropic(model, key, prompt, images);
   return callGemini(model, key, prompt, images, false).catch(function(err){
     var retired = (err && err.status === 404) || /no longer available|not found for model|unknown model|does not exist/i.test(String(err && err.message || ""));
-    if(!retired || model === DEFAULT_MODEL) throw err;
-    saveGeminiKey(key, DEFAULT_MODEL);
+    var fallback = aiDefaultModel("gemini");
+    if(!retired || model === fallback) throw err;
+    aiCfg.models.gemini = fallback;
+    persistAiCfg();
     renderAiState();
-    toast("このモデルは使えないため " + DEFAULT_MODEL + " で読み取ります");
-    return callGemini(DEFAULT_MODEL, key, prompt, images, false);
+    toast("このモデルは使えないため " + fallback + " で読み取ります");
+    return callGemini(fallback, key, prompt, images, false);
   });
 }
 
@@ -1563,18 +1884,21 @@ var aiBusy = false;
 var pendingFiles = null;
 function readPhotos(files){
   if(aiBusy) return;
-  var key = geminiKey();
+  var key = aiActiveKey();
   if(!key){
-    pendingFiles = files;
-    var inl = $("#aiKeyInline");
-    if(inl) inl.hidden = false;
+    /* FileListは input.value="" で空になるので、配列に写してから待たせる */
+    pendingFiles = Array.prototype.slice.call(files || []);
+    aiOpenSheet("先にAPIキーを入れてください。コース図アプリ・申込書メーカーで設定済みなら、そのまま使えます。");
     toast("先にAPIキーを入れてください");
-    var k2 = $("#aiKey2");
-    if(k2){ k2.focus(); }
     return;
   }
   var list = Array.prototype.slice.call(files || []).slice(0, 8);
   if(!list.length) return;
+  if(aiCfg.provider !== "gemini" && list.some(function(f){ return /^application\/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name || ""); })){
+    $("#aiStat").innerHTML = '<b style="color:#a63a06">PDFの読み取りは「Google Gemini」のみ対応です。</b>AI設定で提供元をGeminiに変えるか、印刷して写真で撮ってください。';
+    toast("PDFはGeminiのみ対応です");
+    return;
+  }
   aiBusy = true;
   var prog = $("#aiProg"), bar = $("#aiProg i");
   prog.hidden = false; bar.style.width = "6%";
@@ -1595,7 +1919,7 @@ function readPhotos(files){
   chain.then(function(){
     $("#aiStat").innerHTML = "AIが進行表を読み取っています…（" + images.length + "件）";
     bar.style.width = "55%";
-    return callGeminiWithFallback(geminiModel(), key, aiPrompt(), images);
+    return callAI(key, aiActiveModel(), aiPrompt(), images);
   }).then(function(txt){
     bar.style.width = "100%";
     var data;
@@ -1744,18 +2068,57 @@ $("#btnSample").addEventListener("click", function(){
   toast("サンプル進行表を読み込みました。次にマイ犬を登録してください");
 });
 
-$("#btnAiSave2").addEventListener("click", function(){
-  var k = $("#aiKey2").value.trim();
-  if(!k){ toast("APIキーを入れてください"); return; }
-  saveGeminiKey(k, geminiModel());
-  renderAiState();
-  $("#aiKey2").value = "";
-  toast("APIキーを保存しました");
-  if(pendingFiles && pendingFiles.length){
+/* ---- AI設定シートの操作（ステータス・ヘッダーの鍵からいつでも開ける） ---- */
+$("#aiStrip").addEventListener("click", function(){ aiOpenSheet(); });
+$("#aiStrip2").addEventListener("click", function(){ aiOpenSheet(); });
+$("#aiHeaderBtn").addEventListener("click", function(){ aiOpenSheet(); });
+$("#aiClose").addEventListener("click", aiCloseSheet);
+$("#aiOvl").addEventListener("click", function(e){ if(e.target === $("#aiOvl")) aiCloseSheet(); });
+$("#aiProvider").addEventListener("change", function(){
+  var p = this.value;
+  if(!AI_PROVIDERS[p]) return;
+  sheetProvider = p;
+  aiFillSheet();
+  var k = $("#aiKey");
+  if(k && !k.value.trim()) setTimeout(function(){ k.focus(); }, 60);
+});
+$("#aiModel").addEventListener("input", function(){ markModelChips($("#aiModelChipsS"), this.value.trim()); });
+$("#aiEye").addEventListener("click", function(){
+  var k = $("#aiKey");
+  if(!k) return;
+  if(k.type === "password"){ k.type = "text"; this.textContent = "🙈"; this.setAttribute("aria-label", "APIキーを隠す"); }
+  else { k.type = "password"; this.textContent = "👁"; this.setAttribute("aria-label", "APIキーを表示"); }
+});
+$("#aiSave").addEventListener("click", function(){
+  var p = sheetProvider;
+  if(!AI_PROVIDERS[p]) return;
+  var mi = $("#aiModel");
+  var m = String(mi ? mi.value : "").trim() || AI_PROVIDERS[p].models[0];
+  if(p === "gemini") m = aiMigrateModel(m);
+  aiCfg.provider = p;
+  aiCfg.models[p] = m;
+  aiCfg.keys[p] = String($("#aiKey").value || "").trim();
+  persistAiCfg();
+  aiCloseSheet();
+  toast(aiCfg.keys[p] ? (AI_PROVIDERS[p].label + " の設定を保存しました") : "モデルを保存しました（キーは未入力）");
+  if(pendingFiles && pendingFiles.length && aiCfg.keys[p]){
     var f = pendingFiles;
     pendingFiles = null;
-    setTimeout(function(){ readPhotos(f); }, 200);
+    setTimeout(function(){ readPhotos(f); }, 250);
   }
+});
+$("#aiClear").addEventListener("click", function(){
+  var p = sheetProvider;
+  if(!String(aiCfg.keys[p] || "").trim()){ toast("この提供元のキーは保存されていません"); return; }
+  aiCfg.keys[p] = "";
+  persistAiCfg();
+  var k = $("#aiKey");
+  if(k) k.value = "";
+  renderAiState();
+  toast("APIキーを削除しました");
+});
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape" && $("#aiOvl").classList.contains("on")) aiCloseSheet();
 });
 
 $("#btnCam").addEventListener("click", function(){ $("#fileCam").click(); });
@@ -1851,23 +2214,6 @@ $("#fileImport").addEventListener("change", function(){
     }catch(e){ toast("読み込めませんでした：" + e.message); }
   };
   rd.readAsText(f);
-});
-
-$("#btnAiSave").addEventListener("click", function(){
-  var k = $("#aiKey").value.trim();
-  var m = $("#aiModel").value.trim() || DEFAULT_MODEL;
-  if(!k){ toast("APIキーを入れてください"); return; }
-  saveGeminiKey(k, m);
-  renderAiState();
-  toast("AI設定を保存しました");
-});
-$("#btnAiClear").addEventListener("click", function(){
-  var d = aiCfg();
-  if(d.keys) d.keys.gemini = "";
-  localStorage.setItem(AI_KEY, JSON.stringify(d));
-  $("#aiKey").value = "";
-  renderAiState();
-  toast("キーを削除しました");
 });
 
 $("#btnClear").addEventListener("click", function(){
@@ -1988,7 +2334,9 @@ setInterval(function(){
 }, 15000);
 
 window.addEventListener("storage", function(e){
-  if(e.key === AI_KEY) renderAiState();
+  if(e.key !== AI_KEY) return;
+  loadAiCfg();
+  renderAiState();
 });
 
 boot();

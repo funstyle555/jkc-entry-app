@@ -354,8 +354,7 @@
       <h3>📋 リンクとクラス<span class="hint2" id="planCount"></span></h3>
       <div id="planLinks"></div>
       <div class="btnrow" style="margin-top:9px">
-        <button class="btn ghost sm" id="btnAddLink">＋ リンクを追加</button>
-        <button class="btn ghost sm" id="btnAddClass">＋ クラスを追加</button>
+        <button class="btn ghost sm block" id="btnAddLink">＋ リンクを追加</button>
       </div>
     </div>
   </section>
@@ -1233,7 +1232,8 @@ function renderPlanLinks(){
         '<label class="fld"><span>最初の開始</span><input type="time" data-f="linkStart" value="' + esc(l.start || "09:00") + '"></label>' +
         (S.links.length > 1 ? '<button class="del" data-act="delLink" aria-label="このリンクを削除">✕</button>' : "") +
       "</div>" +
-      (rows || '<p class="hint" style="margin:8px 0 0">クラスがありません。下の「＋ クラスを追加」から。</p>') +
+      (rows || '<p class="hint" style="margin:8px 0 0">クラスがありません。</p>') +
+      '<button class="btn mini ghost" data-act="addClass" data-link="' + l.id + '" style="margin-top:8px">＋ ' + esc(l.name) + "リンクにクラスを追加</button>" +
     "</div>";
   }).join("");
 
@@ -1247,6 +1247,26 @@ function renderPlanLinks(){
       cls.classList.toggle("open");
     });
   });
+  /* クラス追加（リンクごと） */
+  $$("#planLinks [data-act=addClass]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var link = getLink(b.dataset.link);
+      if(!link) return;
+      link.classes.push({
+        id: uid(), name: "1度", kind: "JP", size: "", entries: 20,
+        zekkenFrom: 1, zekkenTo: 20, start: "", measureMin: null
+      });
+      save(); renderPlanLinks(); renderPlanCount();
+      var host = $$("#planLinks .lk").filter(function(x){ return x.dataset.link === link.id; })[0];
+      if(host){
+        var cls = host.querySelectorAll(".cls");
+        var last = cls[cls.length - 1];
+        if(last){ last.classList.add("open"); last.scrollIntoView({ block: "center" }); }
+      }
+      toast(link.name + "リンクにクラスを追加しました");
+    });
+  });
+
   /* 削除 */
   $$("#planLinks [data-act=delClass]").forEach(function(b){
     b.addEventListener("click", function(){
@@ -1371,19 +1391,6 @@ $("#btnAddLink").addEventListener("click", function(){
   S.links.push(link);
   save(); renderPlanLinks(); renderPlanCount();
   toast(name + "リンクを追加しました");
-});
-
-$("#btnAddClass").addEventListener("click", function(){
-  var link = getLink(S.ui.link) || firstLink();
-  if(!link){ toast("リンクがありません"); return; }
-  link.classes.push({
-    id: uid(), name: "1度", kind: "JP", size: "", entries: 20,
-    zekkenFrom: 1, zekkenTo: 20, start: "", measureMin: null
-  });
-  save(); renderPlanLinks(); renderPlanCount();
-  var last = $$("#planLinks .cls");
-  if(last.length){ last[last.length - 1].classList.add("open"); last[last.length - 1].scrollIntoView({ block: "center" }); }
-  toast("クラスを追加しました");
 });
 
 /* ---------------- AI読み取り ---------------- */

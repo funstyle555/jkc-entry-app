@@ -1030,6 +1030,7 @@ function sumHtml(link){
   var paceTxt;
   if(res.measured) paceTxt = '<span class="v big">' + Math.round(res.measured) + "秒/頭</span> <span class=\"muted\" style=\"font-size:11px\">（設定 JP" + S.settings.jpSec + " / AG" + S.settings.agSec +
     " → いま JP" + Math.round(S.settings.jpSec * res.factor) + " / AG" + Math.round(S.settings.agSec * res.factor) + "）</span>";
+  else if(res.corr) paceTxt = '<span class="v">JP ' + S.settings.jpSec + "秒 ・ AG " + S.settings.agSec + "秒</span> <span class=\"muted\" style=\"font-size:11px\">（時刻合わせのみ）</span>";
   else paceTxt = '<span class="v">JP ' + S.settings.jpSec + "秒 ・ AG " + S.settings.agSec + "秒</span> <span class=\"muted\" style=\"font-size:11px\">（補正なし）</span>";
   return '<div class="sumcard">' +
     '<div class="row"><span class="k">現在ペース</span>' + paceTxt + "</div>" +
@@ -1049,12 +1050,24 @@ function renderCorrResult(){
     return;
   }
   var cls = getClass(link, res.corr.clsId);
-  box.innerHTML =
-    '<span class="pc">今日の実測 ' + Math.round(res.measured || 0) + "秒/頭</span>" +
-    ' <span class="muted">（設定 JP' + S.settings.jpSec + " / AG" + S.settings.agSec + " → いま JP" +
-      Math.round(S.settings.jpSec * res.factor) + " / AG" + Math.round(S.settings.agSec * res.factor) + " 秒）</span><br>" +
+  var paceLine;
+  if(res.measured){
+    paceLine = '<span class="pc">今日の実測 ' + Math.round(res.measured) + "秒/頭</span>" +
+      ' <span class="muted">（設定 JP' + S.settings.jpSec + " / AG" + S.settings.agSec + " → いま JP" +
+        Math.round(S.settings.jpSec * res.factor) + " / AG" + Math.round(S.settings.agSec * res.factor) + " 秒）</span>";
+  }else{
+    paceLine = '<span class="pc">時刻を合わせました</span> <span class="muted">（ペースは設定のまま JP' + S.settings.jpSec + " / AG" + S.settings.agSec + "秒）</span>";
+  }
+  box.innerHTML = paceLine + "<br>" +
     esc(res.corr.at) + " に " + (cls ? esc(cls.name) + " " + cls.kind : "") + " " + esc(res.corr.zekken) + "番 → " +
-    deltaChip(res.delta) + " ・ 終了予測 <b>" + fmt(res.end) + "</b>";
+    deltaChip(res.delta) + " ・ 終了予測 <b>" + fmt(res.end) + "</b>" +
+    '<div style="margin-top:7px"><button class="btn mini ghost" id="corrClear">このリンクの補正を消す</button></div>';
+  var cb = $("#corrClear");
+  if(cb) cb.addEventListener("click", function(){
+    delete S.corr[link.id];
+    save(); renderLinkTab(); renderDogs();
+    toast(link.name + "リンクの補正を消しました");
+  });
 }
 
 function applyCorrection(linkId, zekken, atStr, opts){

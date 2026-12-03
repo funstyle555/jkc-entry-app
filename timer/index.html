@@ -1636,9 +1636,7 @@ function renderAiState(){
   var note = $("#aiModelNote");
   if(note) note.textContent = (meta.modelNotes || {})[model] || "";
   var st = $("#aiSheetState");
-  if(st) st.innerHTML = key
-    ? "いまの設定：<b>" + esc(meta.label) + "</b> ・ モデル <b>" + esc(model) + "</b> ・ キー " + esc(aiKeyTail(key)) + "（この端末に保存済み）"
-    : "いまの設定：<b>未設定</b>。キーを入れて「保存する」を押してください。";
+  if(st && $("#aiOvl").classList.contains("on")) renderSheetStateLine();
   renderModelChips();
   var stat = $("#aiStat");
   if(stat && !aiBusy){
@@ -1646,6 +1644,19 @@ function renderAiState(){
       ? "AI: <b>" + esc(meta.label) + "</b> ・ モデル <b>" + esc(model) + "</b> ・ キーはこの端末にのみ保存されます。"
       : "APIキーが未設定です。「🔑 AI設定」から入れてください（コース図アプリ・申込書メーカーで設定済みなら入力不要です）。";
   }
+}
+
+/* シート内の「保存済み」表示。別の提供元を選んでいる間は、その提供元の保存状況を出す */
+function renderSheetStateLine(){
+  var st = $("#aiSheetState");
+  if(!st) return;
+  var p = sheetProvider, meta = AI_PROVIDERS[p];
+  var k = String(aiCfg.keys[p] || "").trim();
+  var model = aiCfg.models[p] || meta.models[0];
+  var label = (p === aiCfg.provider) ? "いまの設定：" : "この提供元の保存済み：";
+  st.innerHTML = k
+    ? label + "<b>" + esc(meta.label) + "</b> ・ モデル <b>" + esc(model) + "</b> ・ キー " + esc(aiKeyTail(k)) + "（この端末に保存済み）"
+    : (p === aiCfg.provider ? "いまの設定：" : "この提供元：") + "<b>キー未設定</b>。キーを入れて「保存する」を押してください。";
 }
 
 /* ---- AI設定シート ---- */
@@ -1667,6 +1678,7 @@ function aiFillSheet(){
   var err = $("#aiSheetErr");
   if(err) err.hidden = true;
   renderModelChips();
+  renderSheetStateLine();
   renderAiState();
 }
 function aiOpenSheet(msg){
@@ -2115,6 +2127,7 @@ $("#aiClear").addEventListener("click", function(){
   var k = $("#aiKey");
   if(k) k.value = "";
   renderAiState();
+  renderSheetStateLine();
   toast("APIキーを削除しました");
 });
 document.addEventListener("keydown", function(e){

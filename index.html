@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b4b5c">
 <title>Funstyle アジリティー ツール</title>
-<meta name="description" content="アジリティーのコース図作成と競技会申込書作成。スマホで使えるFunstyleの2つのアプリ。">
+<meta name="description" content="アジリティーのコース図作成、競技会申込書の作成、競技会の進行タイムキーパー。スマホで使えるFunstyleの3つのアプリ。">
 <style>
   :root{
     --bg:#eef2f4; --card:#ffffff; --ink:#17242b; --muted:#5f6b73;
     --course:#0b4b5c; --course-soft:#e4eff3;
     --entry:#0d7c72; --entry-soft:#e6f4f2;
+    --timer:#8a4b12; --timer-soft:#fdf1e3;
     --line:#e0e6ea;
   }
   *{box-sizing:border-box}
@@ -62,6 +63,8 @@
   .app.course .ico{background:var(--course-soft)}
   .app.entry{border-top:4px solid var(--entry)}
   .app.entry .ico{background:var(--entry-soft)}
+  .app.timer{border-top:4px solid var(--timer)}
+  .app.timer .ico{background:var(--timer-soft)}
   .app h2{font-size:14.5px; margin:0; line-height:1.28; font-weight:800; letter-spacing:.01em; word-break:break-word}
   .app .desc{font-size:10.5px; color:var(--muted); line-height:1.45; margin:4px 0 0; min-height:2.9em}
   .app .feats{list-style:none; margin:7px 0 0; padding:0; font-size:10px; color:#3d4a52; line-height:1.45}
@@ -76,6 +79,18 @@
   }
   .app.course .open span{background:var(--course); box-shadow:0 3px 10px rgba(11,75,92,.22)}
   .app.entry .open span{background:var(--entry); box-shadow:0 3px 10px rgba(13,124,114,.22)}
+  .app.timer .open span{background:var(--timer); box-shadow:0 3px 10px rgba(138,75,18,.24)}
+
+  /* 3つ目のアプリは横長カード（390px幅でも横スクロールなしで読める） */
+  .app.wide{grid-column:1 / -1; flex-direction:row; align-items:center; gap:10px; padding:11px 12px}
+  .app.wide .ico{margin:0; flex:none}
+  .app.wide .tbody{flex:1 1 auto; min-width:0; display:block}
+  .app.wide .desc{min-height:0; margin-top:2px}
+  .app.wide .feats{display:flex; flex-wrap:wrap; gap:0 9px; margin-top:4px}
+  .app.wide .feats li{margin:0; padding-left:0}
+  .app.wide .feats li::before{position:static; margin-right:3px}
+  .app.wide .open{margin:0; padding:0; flex:none; width:76px}
+  .app.wide .open span{padding:9px 2px; font-size:12px}
 
   /* アップデート履歴 */
   .hist{
@@ -85,6 +100,8 @@
   .hist h3{font-size:10.5px; margin:0 0 6px; font-weight:800; letter-spacing:.02em; display:flex; align-items:center; gap:4px}
   .hist.course h3{color:var(--course)}
   .hist.entry h3{color:var(--entry)}
+  .hist.timer h3{color:var(--timer)}
+  .hist.wide{grid-column:1 / -1}
   .hist h3 .hico{font-size:11px}
   .hist ul{list-style:none; margin:0; padding:0}
   .hist li{padding:5px 0; border-top:1px dashed #e7ecef; font-size:10px; line-height:1.5; color:#3d4a52}
@@ -95,6 +112,11 @@
     border-radius:999px; padding:0 5px; margin-left:3px; vertical-align:1px; line-height:1.5;
   }
   .hist.course li .new{background:var(--course)}
+  .hist.timer li .new{background:var(--timer)}
+  .hist.wide ul{display:grid; grid-template-columns:1fr; gap:0}
+  @media (min-width:640px){
+    .hist.wide ul{grid-template-columns:1fr 1fr; column-gap:14px}
+  }
 
   footer{max-width:980px; margin:14px auto 0; padding:0 14px; font-size:10px; color:#7c8890; line-height:1.6; text-align:center}
   footer b{color:#5f6b73}
@@ -110,6 +132,9 @@
     .app .desc{font-size:11.5px}
     .app .feats{font-size:11.5px}
     .app .open span{font-size:14px; padding:11px}
+    .app.wide{padding:15px; gap:14px}
+    .app.wide .open{width:96px}
+    .app.wide .open span{font-size:14px; padding:11px}
     .hist{padding:12px 13px 10px}
     .hist h3{font-size:12px}
     .hist li{font-size:11.5px}
@@ -125,12 +150,12 @@
   <div class="hin">
     <p class="kicker">Funstyle Agility Tools</p>
     <h1>アジリティーの道具箱</h1>
-    <p class="sub">スマホで使える、2つのアプリ。</p>
+    <p class="sub">スマホで使える、3つのアプリ。</p>
   </div>
 </header>
 
 <main>
-  <p class="lead"><span class="dot" aria-hidden="true"></span>使いたいアプリを選んでください。どちらもこの端末のブラウザ内で動きます。</p>
+  <p class="lead"><span class="dot" aria-hidden="true"></span>使いたいアプリを選んでください。どれもこの端末のブラウザ内で動きます。</p>
 
   <div class="cols">
     <!-- 左：コース図 -->
@@ -158,6 +183,31 @@
       </ul>
       <span class="open"><span>開く ›</span></span>
     </a>
+
+    <!-- 3つ目：タイムキーパー（横長カード） -->
+    <a class="app timer wide" href="./timer/" aria-label="競技会タイムキーパーを開く">
+      <span class="ico" aria-hidden="true">⏱️</span>
+      <span class="tbody">
+        <h2>競技会タイムキーパー</h2>
+        <p class="desc">進行表の写真から、マイ犬の「あと◯頭・検分・出走」と各リンクの押し・巻きを計算します。</p>
+        <ul class="feats">
+          <li>進行表をAI読み取り</li>
+          <li>実測ペースで自動補正</li>
+          <li>出陳と運営の2画面</li>
+        </ul>
+      </span>
+      <span class="open"><span>開く ›</span></span>
+    </a>
+
+    <div class="hist timer wide">
+      <h3><span class="hico" aria-hidden="true">🕘</span>アップデート履歴</h3>
+      <ul>
+        <li><b>12/4</b>公開。進行表・出走表の写真から、リンク・クラス・頭数・ゼッケン・開始時刻をAIで読み取り<span class="new">新</span></li>
+        <li><b>12/4</b>「いまのゼッケン＋時刻」で補正。今日の実測ペースを自動計算し、後続の検分・出走・終了予測を計算し直し</li>
+        <li><b>12/4</b>出陳モード（マイ犬の あと◯頭・検分・出走予定）とリンク全体モード（押し・巻き・終了予測）</li>
+        <li><b>12/4</b>共有URL（#state=）・JSON書き出し・チャット連携（#corr=A,120,09:41）</li>
+      </ul>
+    </div>
 
     <!-- 履歴（左右それぞれのカードの下） -->
     <div class="hist course">
@@ -195,7 +245,7 @@
 </main>
 
 <footer>
-  <b>Funstyle！</b>　入力した内容とコース図は、この端末のブラウザ内に保存されます。<br>
+  <b>Funstyle！</b>　入力した内容・コース図・進行表は、この端末のブラウザ内に保存されます。<br>
   写真のAI読み取りを使うときだけ、写真とAPIキーが選択したAI提供元へ直接送られます。
 </footer>
 

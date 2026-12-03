@@ -1,0 +1,1963 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7a4110">
+<title>競技会タイムキーパー｜Funstyle</title>
+<meta name="description" content="JKCアジリティー競技会の進行表から、マイ犬の出走・検分の時刻と「あと何頭」を計算するスマホ用アプリ。">
+<style>
+  :root{
+    --bg:#f1f4f5; --card:#ffffff; --ink:#17242b; --muted:#5f6b73; --line:#e2e8ea;
+    --brand:#8a4b12; --brand-d:#6d3a0c; --brand-soft:#fdf1e3; --brand-line:#f0cda2;
+    --ok:#0d7c72; --late:#c2410c; --early:#0f766e;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink); line-height:1.5;
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;
+    -webkit-text-size-adjust:100%;
+    padding-bottom:calc(18px + env(safe-area-inset-bottom));
+  }
+  a{color:inherit}
+  button{font-family:inherit}
+
+  /* ===== ヘッダー ===== */
+  .hdr{
+    background:linear-gradient(180deg,#8f4d12,#74400f); color:#fff;
+    padding:calc(9px + env(safe-area-inset-top)) 12px 11px;
+  }
+  .hrow{display:flex; align-items:center; gap:8px}
+  .homebtn{
+    flex:none; height:34px; padding:0 9px; border-radius:10px; text-decoration:none;
+    background:#fff; color:var(--brand-d); display:inline-flex; align-items:center; gap:3px;
+    font-size:12px; font-weight:800; letter-spacing:.02em; white-space:nowrap;
+    box-shadow:0 1px 7px rgba(0,0,0,.18); border:1px solid rgba(255,255,255,.75);
+  }
+  .homebtn .ar{font-size:13px; line-height:1; margin-right:1px}
+  .homebtn:active{background:#f7e7d3}
+  .hrow h1{
+    font-size:16px; margin:0; font-weight:800; letter-spacing:.01em; min-width:0;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .hrow h1 .ti{font-size:15px; margin-right:2px}
+  .hsub{
+    font-size:11px; margin:5px 0 0; opacity:.86; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;
+  }
+
+  /* ===== タブ ===== */
+  .tabs{
+    position:sticky; top:0; z-index:30; display:grid; grid-template-columns:repeat(4,1fr);
+    background:#fff; border-bottom:1px solid var(--line); box-shadow:0 2px 6px rgba(0,0,0,.05);
+  }
+  .tabs button{
+    appearance:none; border:0; background:transparent; border-bottom:3px solid transparent;
+    padding:8px 1px 6px; font-size:11px; font-weight:800; color:#7a858d; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; gap:1px; line-height:1.2;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .tabs button .ti{font-size:15px; line-height:1}
+  .tabs button.on{color:var(--brand); border-bottom-color:var(--brand); background:linear-gradient(180deg,#fff,#fdf6ee)}
+
+  main{max-width:560px; margin:0 auto; padding:10px 10px 0}
+  section[hidden]{display:none !important}
+
+  /* ===== 共通部品 ===== */
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:12px; margin-bottom:10px; box-shadow:0 1px 3px rgba(16,24,40,.04);
+  }
+  .card h3{font-size:13px; margin:0 0 9px; font-weight:800; display:flex; align-items:center; gap:5px}
+  .card h3 .hint2{margin-left:auto; font-size:10.5px; font-weight:700; color:var(--muted)}
+  .hint{font-size:11.5px; color:var(--muted); margin:0 0 8px; line-height:1.55}
+  .hint b{color:#3f4b53}
+  .muted{color:var(--muted)}
+  .sep{height:1px; background:#eef2f4; margin:10px 0}
+
+  .btn{
+    appearance:none; border:1px solid var(--brand-line); background:var(--brand-soft); color:var(--brand-d);
+    font-size:13px; font-weight:800; border-radius:10px; padding:9px 12px; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center; gap:5px; line-height:1.25;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--brand); border-color:var(--brand); color:#fff; box-shadow:0 2px 8px rgba(138,75,18,.25)}
+  .btn.ghost{background:#fff; border-color:#d9e0e4; color:var(--ink); font-weight:700}
+  .btn.sm{font-size:12px; padding:7px 10px; border-radius:9px}
+  .btn.mini{font-size:11.5px; padding:5px 8px; border-radius:8px}
+  .btn.block{display:flex; width:100%}
+  .btn:disabled{opacity:.5}
+  .btnrow{display:flex; gap:8px; flex-wrap:wrap}
+  .btnrow .btn{flex:1 1 0; min-width:0}
+
+  .fld{display:flex; flex-direction:column; gap:3px; min-width:0}
+  .fld>span{font-size:10px; font-weight:800; color:var(--muted); letter-spacing:.02em}
+  input[type=text],input[type=number],input[type=time],input[type=date],input[type=password],select,textarea{
+    width:100%; min-width:0; border:1px solid #d6dde1; border-radius:8px; background:#fff; color:var(--ink);
+    padding:7px 8px; font-size:13px; font-family:inherit; line-height:1.3;
+  }
+  input[type=number]{-moz-appearance:textfield}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--brand-line); outline-offset:0; border-color:var(--brand-line)}
+  textarea{font-size:11px; line-height:1.5; resize:vertical}
+
+  .chip{
+    display:inline-flex; align-items:center; gap:3px; font-size:11px; font-weight:800;
+    background:#eef3f4; color:#41525b; border-radius:999px; padding:2px 8px; white-space:nowrap;
+  }
+  .chip.ag{background:#e6f4f2; color:#0b6b62}
+  .chip.jp{background:#eceffa; color:#3a4a8c}
+  .chip.beg{background:#f4eefa; color:#6a3f8f}
+  .chip.z{background:var(--brand-soft); color:var(--brand-d)}
+  .chip.late{background:#fdeee3; color:#a63a06}
+  .chip.early{background:#e6f6f2; color:#0b6b62}
+  .chip.flat{background:#eef3f4; color:#41525b}
+  .chip.ghost{background:#fff; border:1px solid #dde4e8; color:#4c5a63}
+
+  .banner{
+    display:flex; gap:8px; align-items:flex-start; font-size:11.5px; line-height:1.55;
+    background:#fdf6ec; border:1px solid var(--brand-line); border-radius:11px; padding:9px 10px; margin-bottom:10px;
+  }
+  .banner .bi{flex:none; font-size:14px; line-height:1.2}
+  .banner .bt{flex:1; min-width:0}
+  .banner b{font-weight:800}
+
+  /* ===== 出陳モード ===== */
+  .nowstrip{
+    display:flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--line);
+    border-radius:12px; padding:9px 11px; margin-bottom:10px;
+  }
+  .nowstrip .clk{font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:.01em}
+  .nowstrip .lab{font-size:10px; font-weight:800; color:var(--muted); display:block; line-height:1.1}
+  .nowstrip .msg{margin-left:auto; font-size:11.5px; font-weight:700; color:#3f4b53; text-align:right; min-width:0}
+  .nowstrip .msg em{font-style:normal; color:var(--brand-d)}
+
+  .dog{background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:12px 12px 11px; margin-bottom:10px; box-shadow:0 1px 3px rgba(16,24,40,.05)}
+  .dog.ran{opacity:.66}
+  .dog.now{border-color:var(--brand); box-shadow:0 0 0 3px var(--brand-soft),0 1px 3px rgba(16,24,40,.05)}
+  .dog .top{display:flex; align-items:center; gap:5px; flex-wrap:wrap}
+  .dog .nm{font-size:16px; font-weight:800; letter-spacing:.01em; margin-right:1px}
+  .dog .xbtn{margin-left:auto; appearance:none; border:0; background:transparent; color:#9aa5ad; font-size:15px; padding:6px 8px; margin-right:-6px; cursor:pointer; line-height:1}
+  .dog .bigs{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:9px 0 7px}
+  .dog .big .k{display:block; font-size:10px; font-weight:800; color:var(--muted); letter-spacing:.03em}
+  .dog .big .v{font-size:27px; font-weight:800; line-height:1.08; letter-spacing:-.015em; font-variant-numeric:tabular-nums}
+  .dog .big .v small{font-size:12px; font-weight:800; margin-left:2px; letter-spacing:0}
+  .dog .big .v.soon{color:var(--late)}
+  .dog .sub{font-size:12px; color:#3f4b53; line-height:1.6}
+  .dog .sub b{font-weight:800}
+  .dog .sub .em{color:var(--late); font-size:12.5px}
+  .dog .sub .em.calm{color:#3f4b53}
+  .dog .foot{display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:7px; padding-top:7px; border-top:1px dashed #eef2f4}
+
+  .empty{padding:16px 8px 6px; text-align:center}
+  .empty .ei{font-size:30px; line-height:1}
+  .empty h4{font-size:14px; margin:8px 0 4px}
+  .empty p{font-size:11.5px; color:var(--muted); margin:0 0 12px; line-height:1.6}
+
+  /* ===== リンク全体モード ===== */
+  .linkchips{display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; -webkit-overflow-scrolling:touch}
+  .linkchips button{
+    appearance:none; flex:none; border:1px solid #dae1e5; background:#fff; color:#45535c;
+    border-radius:999px; padding:6px 11px; font-size:12px; font-weight:800; cursor:pointer;
+    display:inline-flex; align-items:center; gap:4px;
+  }
+  .linkchips button.on{background:var(--brand); border-color:var(--brand); color:#fff}
+  .linkchips button .d{font-size:10.5px; font-weight:800; opacity:.85}
+  .linkchips button.on .d{opacity:.95}
+
+  .corr .linkchips{margin-bottom:9px}
+  .corrline{display:grid; grid-template-columns:1fr 1fr auto; gap:7px; align-items:end}
+  .corrline .btn{height:37px; padding:0 13px}
+  .corrres{margin-top:9px; font-size:11.5px; line-height:1.6; color:#3f4b53}
+  .corrres .pc{font-size:12px; font-weight:800}
+  .corrres .badge{display:inline-block; font-weight:800; border-radius:6px; padding:1px 6px; margin-right:4px}
+
+  .tl{display:grid; grid-template-columns:44px 1fr auto; grid-template-areas:"t n s" "m m m"; gap:0 7px; padding:8px 9px 8px 8px; border-radius:10px; align-items:center; position:relative}
+  .tl + .tl{margin-top:3px}
+  .tl.done{opacity:.55}
+  .tl.live{background:var(--brand-soft); box-shadow:inset 3px 0 0 var(--brand)}
+  .tl.next{background:#f7fafa}
+  .tl .st{grid-area:t; font-size:14px; font-weight:800; font-variant-numeric:tabular-nums; text-align:right; line-height:1.15}
+  .tl .st small{display:block; font-size:9px; font-weight:800; color:var(--muted); letter-spacing:.02em}
+  .tl .mn{grid-area:n; min-width:0}
+  .tl .nm{font-size:13px; font-weight:800; display:flex; align-items:center; gap:4px; flex-wrap:wrap; line-height:1.3}
+  .tl .meta{grid-area:m; font-size:10.5px; color:var(--muted); line-height:1.45; margin-top:2px}
+  .tl .rt{grid-area:s; text-align:right; font-size:10.5px; font-weight:800; color:var(--muted); line-height:1.3; white-space:nowrap}
+  .tl .rt .big{display:block; font-size:11.5px; color:#3f4b53}
+  .tl .rt .on{color:var(--brand-d)}
+  .tl .rt .live{color:var(--brand-d)}
+
+  .sumcard{background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 11px; margin-top:10px}
+  .sumcard .row{display:flex; align-items:baseline; gap:6px; font-size:12px; padding:2px 0; flex-wrap:wrap}
+  .sumcard .row .k{font-size:10.5px; font-weight:800; color:var(--muted); min-width:74px}
+  .sumcard .row .v{font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap}
+  .sumcard .row .v.big{font-size:15px}
+
+  /* ===== 進行表 ===== */
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px}
+  .grid4{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+
+  .lk{border:1px solid var(--line); border-radius:12px; padding:10px; margin-bottom:9px; background:#fff}
+  .lk .lkhead{display:flex; align-items:center; gap:7px; flex-wrap:wrap}
+  .lk .lkhead .lnm{font-size:14px; font-weight:800}
+  .lk .lkhead .fld{margin-left:auto; width:126px}
+  .lk .lkhead .fld>span{font-size:9.5px}
+  .lk .lkhead input[type=time]{font-size:12px; padding:6px}
+  .lk .lkhead .del{appearance:none;border:0;background:transparent;color:#9aa5ad;font-size:15px;cursor:pointer;padding:2px 3px}
+  .cls{border-top:1px solid #eef2f4; margin-top:8px; padding-top:8px}
+  .cls .sum{display:flex; align-items:center; gap:6px; flex-wrap:wrap; cursor:pointer; -webkit-tap-highlight-color:transparent}
+  .cls .sum .t{font-size:14.5px; font-weight:800; font-variant-numeric:tabular-nums; min-width:42px}
+  .cls .sum .nm{font-size:12.5px; font-weight:800}
+  .cls .sum .meta{font-size:10px; color:var(--muted); margin-left:auto; white-space:nowrap}
+  .cls .sum .pen{font-size:11px; color:#9aa5ad}
+  .cls .edit{display:none; margin-top:8px; gap:7px}
+  .cls.open .edit{display:grid; grid-template-columns:1fr 1fr}
+  .cls .edit .full{grid-column:1 / -1}
+  .cls .edit .delrow{grid-column:1 / -1; display:flex; gap:7px; justify-content:flex-end; margin-top:1px}
+
+  .airow{display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:7px}
+  .aistat{font-size:11px; color:var(--muted); line-height:1.55; margin-top:7px}
+  .aistat b{color:#3f4b53}
+  .progbar{height:5px; border-radius:3px; background:#eef2f4; overflow:hidden; margin-top:7px}
+  .progbar i{display:block; height:100%; width:0; background:var(--brand); transition:width .25s}
+
+  .prevrow{display:grid; grid-template-columns:18px 1fr; gap:7px; align-items:start; padding:6px 0; border-top:1px dashed #eef2f4; font-size:11.5px}
+  .prevrow:first-child{border-top:0}
+  .prevrow input[type=checkbox]{width:17px; height:17px; margin:1px 0 0; accent-color:var(--brand)}
+  .prevrow .pn{font-weight:800}
+
+  /* ===== 保存・設定 ===== */
+  .kv{display:flex; gap:6px; align-items:baseline; font-size:11.5px; padding:3px 0}
+  .kv .k{color:var(--muted); font-weight:700; min-width:92px; flex:none}
+  .kv .v{font-weight:700; word-break:break-all}
+  .histitem{display:grid; grid-template-columns:42px 1fr; gap:7px; font-size:11.5px; padding:5px 0; border-top:1px dashed #eef2f4}
+  .histitem:first-child{border-top:0}
+  .histitem .ht{font-weight:800; color:#3f4b53; font-variant-numeric:tabular-nums}
+  .histitem .hm{color:#3f4b53; line-height:1.55}
+  .histitem .hm b{font-weight:800}
+
+  /* ===== モーダル・トースト ===== */
+  .ovl{position:fixed; inset:0; background:rgba(12,20,25,.45); display:none; z-index:60; padding:14px; align-items:flex-end; justify-content:center}
+  .ovl.on{display:flex}
+  .sheet{background:#fff; border-radius:16px; width:100%; max-width:420px; padding:14px; max-height:86vh; overflow:auto; box-shadow:0 -8px 30px rgba(0,0,0,.2)}
+  .sheet h3{font-size:15px; margin:0 0 10px; font-weight:800}
+  .sheet .fld{margin-bottom:9px}
+  .sheet .btnrow{margin-top:12px}
+
+  #toast{
+    position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translate(-50%,12px);
+    background:#22313a; color:#fff; font-size:12px; font-weight:700; padding:9px 14px; border-radius:999px;
+    opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; z-index:80; max-width:88vw; text-align:center;
+  }
+  #toast.on{opacity:1; transform:translate(-50%,0)}
+
+  footer.note{max-width:560px; margin:6px auto 0; padding:0 14px; font-size:10px; color:#8b959c; text-align:center; line-height:1.6}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hrow">
+    <a class="homebtn" href="../" aria-label="ツール一覧（トップ）へ戻る"><span class="ar" aria-hidden="true">←</span>トップ</a>
+    <h1><span class="ti" aria-hidden="true">⏱️</span>競技会タイムキーパー</h1>
+  </div>
+  <p class="hsub" id="hdSub">進行表を読み込むと、あと何頭・何時ごろ出走かが分かります</p>
+</header>
+
+<nav class="tabs" id="tabs" aria-label="表示の切り替え">
+  <button data-tab="dog" class="on"><span class="ti" aria-hidden="true">🐕</span>出陳</button>
+  <button data-tab="link"><span class="ti" aria-hidden="true">🏟</span>リンク</button>
+  <button data-tab="plan"><span class="ti" aria-hidden="true">📋</span>進行表</button>
+  <button data-tab="config"><span class="ti" aria-hidden="true">⚙️</span>保存</button>
+</nav>
+
+<main>
+  <!-- ================= 出陳モード ================= -->
+  <section id="tab-dog">
+    <div class="nowstrip">
+      <div><span class="lab">現在</span><span class="clk" id="nowClock">--:--</span></div>
+      <div class="msg" id="nowMsg"></div>
+    </div>
+    <div id="dogList"></div>
+    <div class="btnrow" style="margin-bottom:12px">
+      <button class="btn ghost" id="btnAddDog">＋ マイ犬を登録</button>
+      <button class="btn" id="btnGoCorr">⏱ 進行を補正</button>
+    </div>
+    <div id="dogNote"></div>
+  </section>
+
+  <!-- ================= リンク全体 ================= -->
+  <section id="tab-link" hidden>
+    <div class="card corr" id="corrCard">
+      <h3>⏱ 進行を補正<span class="hint2" id="corrWhen"></span></h3>
+      <p class="hint">いま走っているゼッケンと時刻を入れると、<b>今日の実測ペース</b>を計算し、そのリンクの後続の検分・出走・終了予測を計算し直します。</p>
+      <div class="linkchips" id="corrChips"></div>
+      <div class="corrline">
+        <label class="fld"><span>ゼッケン番号</span><input type="number" id="corrZekken" inputmode="numeric" placeholder="例 120"></label>
+        <label class="fld"><span>現在時刻</span><input type="time" id="corrTime"></label>
+        <button class="btn primary" id="corrBtn">補正</button>
+      </div>
+      <div class="corrres" id="corrRes"></div>
+    </div>
+    <div class="card">
+      <h3>🏟 リンクの進行<span class="hint2" id="tlWhen"></span></h3>
+      <div class="linkchips" id="tlChips" style="margin-bottom:9px"></div>
+      <div id="tlBody"></div>
+      <div id="tlSum"></div>
+    </div>
+  </section>
+
+  <!-- ================= 進行表 ================= -->
+  <section id="tab-plan" hidden>
+    <div class="card">
+      <h3>🏆 大会</h3>
+      <div class="grid2">
+        <label class="fld"><span>大会名</span><input type="text" id="evName" placeholder="例）大阪カップ 2026" autocomplete="off"></label>
+        <label class="fld"><span>開催日</span><input type="date" id="evDate"></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>⏲ ペースの初期設定</h3>
+      <div class="grid2">
+        <label class="fld"><span>JP 1頭あたり（秒）</span><input type="number" id="setJp" inputmode="numeric" min="10" max="300" step="5"></label>
+        <label class="fld"><span>AG 1頭あたり（秒）</span><input type="number" id="setAg" inputmode="numeric" min="10" max="300" step="5"></label>
+        <label class="fld"><span>検分時間（分）</span><input type="number" id="setMeas" inputmode="numeric" min="0" max="60"></label>
+        <label class="fld"><span>入替インターバル（分）</span><input type="number" id="setChange" inputmode="numeric" min="0" max="60"></label>
+      </div>
+      <p class="hint" style="margin:8px 0 0">補正すると、この設定を基準に「今日の実測ペース」へ自動で切り替わります（例：設定60秒 → 今日68秒/頭）。</p>
+    </div>
+
+    <div class="card">
+      <h3>📷 進行表・出走表を読み取る<span class="hint2" id="aiState"></span></h3>
+      <p class="hint">進行予定表やゼッケン表の写真を撮るか選ぶと、AI（Gemini）がリンク・クラス・頭数・ゼッケン範囲・開始時刻を読み取ります。複数枚まとめて選べます。</p>
+      <div class="airow">
+        <button class="btn" id="btnCam">📷 カメラで撮る</button>
+        <button class="btn" id="btnAlbum">🖼️ アルバムから</button>
+      </div>
+      <button class="btn ghost block sm" id="btnSample">🧪 テスト用サンプル進行表を読み込む</button>
+      <div id="aiKeyInline" hidden style="margin-top:9px">
+        <label class="fld"><span>Gemini APIキー（初回だけ）</span><input type="password" id="aiKey2" placeholder="AIza…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <button class="btn sm" id="btnAiSave2" style="margin-top:7px">キーを保存</button>
+      </div>
+      <div class="progbar" id="aiProg" hidden><i></i></div>
+      <div class="aistat" id="aiStat"></div>
+      <div id="aiPreview"></div>
+      <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+      <input type="file" id="fileAlbum" accept="image/*" multiple hidden>
+    </div>
+
+    <div class="card">
+      <h3>📋 リンクとクラス<span class="hint2" id="planCount"></span></h3>
+      <div id="planLinks"></div>
+      <div class="btnrow" style="margin-top:9px">
+        <button class="btn ghost sm" id="btnAddLink">＋ リンクを追加</button>
+        <button class="btn ghost sm" id="btnAddClass">＋ クラスを追加</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 保存・連携 ================= -->
+  <section id="tab-config" hidden>
+    <div class="card">
+      <h3>🔗 データの共有・バックアップ</h3>
+      <p class="hint">設定・進行表・マイ犬・補正履歴は、この端末のブラウザ内（localStorage）に自動保存されます。ほかの端末やピクルに渡すときは下のどれかを使えます。</p>
+      <div class="btnrow" style="margin-bottom:7px">
+        <button class="btn sm" id="btnUrl">🔗 共有URLをコピー</button>
+        <button class="btn sm ghost" id="btnText">📋 状況を文でコピー</button>
+      </div>
+      <div class="btnrow">
+        <button class="btn sm ghost" id="btnExport">💾 JSONを書き出す</button>
+        <button class="btn sm ghost" id="btnImport">📂 JSONを読み込む</button>
+      </div>
+      <input type="file" id="fileImport" accept="application/json,.json,text/plain" hidden>
+      <textarea id="jsonBox" rows="3" placeholder="ここにバックアップJSON（書き出し・読み込みの控え）" style="margin-top:9px"></textarea>
+      <p class="hint" style="margin:6px 0 0">
+        共有URLは <code>#state=…</code> に全データを入れます（URLは取り扱い注意）。<br>
+        チャットや通話からは <code>#corr=A,120,09:41</code>（リンク,ゼッケン,時刻）でも補正できます。
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>🕘 今日の補正履歴<span class="hint2" id="histCount"></span></h3>
+      <div id="histList"></div>
+    </div>
+
+    <div class="card">
+      <h3>🔑 AI設定（Gemini）<span class="hint2" id="aiKeyState"></span></h3>
+      <p class="hint">コース図・申込書メーカーと同じAPIキー（<code>funstyle_course_ai_v1</code>）を共有します。コース図アプリで設定済みなら再入力は不要です。</p>
+      <label class="fld" style="margin-bottom:7px"><span>APIキー</span><input type="password" id="aiKey" placeholder="AIza…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label class="fld"><span>モデル</span><input type="text" id="aiModel" placeholder="gemini-3.8-flash" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="btnrow" style="margin-top:9px">
+        <button class="btn sm" id="btnAiSave">保存する</button>
+        <button class="btn sm ghost" id="btnAiClear">キーを削除</button>
+      </div>
+      <p class="hint" style="margin:8px 0 0">キーは <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> で取得できます。写真とキーは選んだAI提供元へ直接送られ、このアプリのサーバーはありません。</p>
+    </div>
+
+    <div class="card">
+      <h3>📖 使い方</h3>
+      <p class="hint" style="margin:0">
+        ① <b>進行表</b>で写真を読み取る（またはサンプル）→ ② <b>出陳</b>でマイ犬（犬名・リンク・クラス・ゼッケン）を登録 →
+        ③ 競技が進んだら <b>リンク</b>で「いまのゼッケン＋時刻」を補正 → 出陳の「あと何頭・何時ごろ」が更新されます。
+      </p>
+    </div>
+
+    <div class="card">
+      <h3>⚠️ データ</h3>
+      <p class="hint">この端末の保存データ（進行表・マイ犬・補正）をすべて消します。元に戻せません。</p>
+      <button class="btn ghost sm" id="btnClear" style="color:#a63a06; border-color:#f0cdc0">この端末のデータを消す</button>
+    </div>
+  </section>
+</main>
+
+<footer class="note">Funstyle！　入力した内容はこの端末のブラウザ内に保存されます。<br>写真のAI読み取りを使うときだけ、写真とAPIキーが選択したAI提供元へ直接送られます。</footer>
+
+<div class="ovl" id="ovl">
+  <div class="sheet" id="sheet"></div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* =========================================================
+   競技会タイムキーパー
+   - 進行表（リンク×クラス）から、検分・出走・終了の予測時刻を計算
+   - 「いまのゼッケン＋時刻」の補正で、今日の実測ペースへ自動更新
+   - 出陳モード（マイ犬）／リンク全体モード／進行表／保存
+   ========================================================= */
+
+var STORE_KEY = "funstyle_timer_v1";
+var AI_KEY = "funstyle_course_ai_v1";      /* コース図・申込書メーカーと共通 */
+var DEFAULT_MODEL = "gemini-3.8-flash";
+
+/* ---------------- ユーティリティ ---------------- */
+function $(sel, root){ return (root || document).querySelector(sel); }
+function $$(sel, root){ return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+function uid(){ return "x" + Math.random().toString(36).slice(2, 8); }
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+  });
+}
+function p2(n){ return (n < 10 ? "0" : "") + n; }
+function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+
+function hm(s){
+  if(s == null) return null;
+  var m = /^(\d{1,2}):(\d{2})$/.exec(String(s).trim());
+  if(!m) return null;
+  var h = +m[1], mi = +m[2];
+  if(h > 30 || mi > 59) return null;
+  return h * 60 + mi;
+}
+function fmt(min){
+  if(min == null || isNaN(min)) return "—";
+  var t = Math.round(min), d = Math.floor(t / 1440);
+  t = ((t % 1440) + 1440) % 1440;
+  var h = Math.floor(t / 60), m = t % 60;
+  return (d > 0 ? "翌" : "") + p2(h) + ":" + p2(m);
+}
+function fmtDur(min){
+  if(min == null || isNaN(min)) return "—";
+  var t = Math.round(Math.abs(min));
+  if(t < 60) return t + "分";
+  var h = Math.floor(t / 60), m = t % 60;
+  return m ? (h + "時間" + m + "分") : (h + "時間");
+}
+function nowMin(){ var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+function todayStr(){ var d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+
+var toastTimer = null;
+function toast(msg){
+  var el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove("on"); }, 2600);
+}
+
+/* ---------------- 状態 ---------------- */
+function newLink(name){
+  return { id: uid(), name: name || "A", start: "09:00", classes: [] };
+}
+function defaultState(){
+  return {
+    v: 1,
+    event: { name: "", date: "" },
+    settings: { jpSec: 60, agSec: 70, measureMin: 8, changeMin: 5 },
+    links: [ newLink("A") ],
+    myDogs: [],
+    corr: {},       /* linkId -> {clsId, zekken, at:'HH:MM', factor, measured, atISO} */
+    history: [],    /* 補正履歴 */
+    ui: { tab: "plan", link: "" }
+  };
+}
+var S = loadState();
+
+function loadState(){
+  try{
+    var raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return defaultState();
+    var d = JSON.parse(raw);
+    return normalizeState(d);
+  }catch(e){
+    console.warn("保存データを読めませんでした", e);
+    return defaultState();
+  }
+}
+function normalizeState(d){
+  var s = defaultState();
+  if(!d || typeof d !== "object") return s;
+  if(d.event && typeof d.event === "object"){
+    s.event.name = String(d.event.name || "");
+    s.event.date = String(d.event.date || "");
+  }
+  if(d.settings && typeof d.settings === "object"){
+    ["jpSec","agSec","measureMin","changeMin"].forEach(function(k){
+      var v = Number(d.settings[k]);
+      if(isFinite(v) && v >= 0) s.settings[k] = v;
+    });
+  }
+  if(Array.isArray(d.links)){
+    s.links = d.links.map(function(l){
+      var link = newLink(String(l.name || "A"));
+      if(l.id) link.id = String(l.id);
+      link.start = hm(l.start) != null ? l.start : "09:00";
+      link.classes = (Array.isArray(l.classes) ? l.classes : []).map(function(c){
+        return {
+          id: c.id || uid(),
+          name: String(c.name || "1度"),
+          kind: ["JP","AG","BEG","OTHER"].indexOf(c.kind) >= 0 ? c.kind : "JP",
+          size: String(c.size || ""),
+          entries: Math.max(0, Number(c.entries) || 0),
+          zekkenFrom: c.zekkenFrom == null || c.zekkenFrom === "" ? null : Number(c.zekkenFrom),
+          zekkenTo: c.zekkenTo == null || c.zekkenTo === "" ? null : Number(c.zekkenTo),
+          start: hm(c.start) != null ? c.start : null,
+          measureMin: c.measureMin == null || c.measureMin === "" ? null : Number(c.measureMin)
+        };
+      });
+      return link;
+    });
+    if(!s.links.length) s.links = [ newLink("A") ];
+  }
+  if(Array.isArray(d.myDogs)){
+    s.myDogs = d.myDogs.map(function(x){
+      return { id: x.id || uid(), name: String(x.name || ""), linkId: x.linkId || "", classId: x.classId || "",
+               zekken: x.zekken == null || x.zekken === "" ? null : Number(x.zekken) };
+    });
+  }
+  if(d.corr && typeof d.corr === "object"){
+    Object.keys(d.corr).forEach(function(k){
+      var c = d.corr[k];
+      if(!c || typeof c !== "object") return;
+      s.corr[k] = { clsId: c.clsId || "", zekken: Number(c.zekken) || null, at: c.at || "",
+                    factor: Number(c.factor) || 1, measured: Number(c.measured) || null,
+                    atISO: c.atISO || "" };
+    });
+  }
+  if(Array.isArray(d.history)) s.history = d.history.slice(0, 60);
+  if(d.ui && typeof d.ui === "object"){
+    s.ui.tab = ["dog","link","plan","config"].indexOf(d.ui.tab) >= 0 ? d.ui.tab : "plan";
+    s.ui.link = String(d.ui.link || "");
+  }
+  return s;
+}
+
+var saveTimer = null;
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function(){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }
+    catch(e){ console.warn("保存に失敗しました", e); }
+  }, 120);
+}
+function saveNow(){
+  clearTimeout(saveTimer);
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch(e){}
+}
+
+function getLink(id){ return S.links.filter(function(l){ return l.id === id; })[0] || null; }
+function getClass(link, id){ return link ? link.classes.filter(function(c){ return c.id === id; })[0] || null : null; }
+function firstLink(){ return S.links[0] || null; }
+
+/* ---------------- 計算 ---------------- */
+function paceOf(c, factor){
+  var base = (c.kind === "AG") ? S.settings.agSec : S.settings.jpSec;
+  if(!(base > 0)) base = 60;
+  return Math.max(5, base * (factor || 1));
+}
+function measOf(c){
+  return (c.measureMin != null && c.measureMin !== "") ? Number(c.measureMin) : S.settings.measureMin;
+}
+function classFrom(c){
+  var f = Number(c.zekkenFrom);
+  return isFinite(f) && f > 0 ? f : 1;
+}
+function classTo(c){
+  var t = Number(c.zekkenTo);
+  if(isFinite(t) && t > 0) return t;
+  return classFrom(c) + Math.max(0, (Number(c.entries) || 0) - 1);
+}
+
+/* 補正なしの予定表 */
+function baselineRows(link){
+  var rows = [], prevEnd = null;
+  link.classes.forEach(function(c){
+    var pace = paceOf(c, 1);
+    var dur = (Number(c.entries) || 0) * pace / 60;
+    var st;
+    if(hm(c.start) != null) st = hm(c.start);
+    else if(prevEnd != null) st = prevEnd + Number(S.settings.changeMin || 0);
+    else st = hm(link.start) != null ? hm(link.start) : 9 * 60;
+    var gap = (prevEnd != null) ? (st - prevEnd) : Number(S.settings.changeMin || 0);
+    rows.push({ c: c, start: st, end: st + dur, meas: st - measOf(c), pace: pace, gap: gap });
+    prevEnd = st + dur;
+  });
+  return rows;
+}
+
+/* 補正を反映した予定表 */
+function compute(link){
+  var base = baselineRows(link);
+  var rows = base.map(function(r){
+    return { c: r.c, start: r.start, end: r.end, meas: r.meas, pace: r.pace, gap: r.gap };
+  });
+  var co = S.corr[link.id] || null;
+  var factor = 1;
+  if(co && rows.length){
+    var idx = -1;
+    for(var i = 0; i < rows.length; i++){ if(rows[i].c.id === co.clsId){ idx = i; break; } }
+    if(idx >= 0){
+      factor = co.factor || 1;
+      var p0 = paceOf(rows[idx].c, factor);
+      var from0 = classFrom(rows[idx].c);
+      var st0 = hm(co.at) - (Number(co.zekken) - from0) * p0 / 60;
+      rows[idx].start = st0;
+      rows[idx].end = st0 + (Number(rows[idx].c.entries) || 0) * p0 / 60;
+      rows[idx].pace = p0;
+      for(var j = idx + 1; j < rows.length; j++){
+        var p = paceOf(rows[j].c, factor);
+        rows[j].start = rows[j - 1].end + rows[j].gap;
+        rows[j].end = rows[j].start + (Number(rows[j].c.entries) || 0) * p / 60;
+        rows[j].pace = p;
+      }
+      rows.forEach(function(r){ r.meas = r.start - measOf(r.c); });
+    }else{
+      co = null;
+    }
+  }
+  var baseEnd = base.length ? base[base.length - 1].end : null;
+  var end = rows.length ? rows[rows.length - 1].end : null;
+  return {
+    link: link, rows: rows, base: base, factor: factor, corr: co,
+    end: end, baseEnd: baseEnd,
+    delta: (end != null && baseEnd != null) ? (end - baseEnd) : 0,
+    measured: co && co.measured ? co.measured : null
+  };
+}
+
+function isToday(){
+  if(!S.event.date) return true;             /* 日付未設定は今日として扱う */
+  return S.event.date === todayStr();
+}
+
+/* いま走っているクラスとゼッケン */
+function livePos(res, nowM){
+  var rows = res.rows;
+  if(!rows.length) return null;
+  var done = 0;
+  for(var i = 0; i < rows.length; i++){
+    var r = rows[i], from = classFrom(r.c), to = classTo(r.c);
+    if(nowM < r.start) return { idx: i, zekken: from, done: done, state: "next" };
+    if(nowM < r.end){
+      var zk = from + Math.floor((nowM - r.start) * 60 / Math.max(1, r.pace));
+      zk = clamp(zk, from, to);
+      return { idx: i, zekken: zk, done: done + Math.max(0, zk - from), state: "live" };
+    }
+    done += (Number(r.c.entries) || 0);
+  }
+  var last = rows[rows.length - 1];
+  return { idx: rows.length - 1, zekken: classTo(last.c), done: done, state: "done" };
+}
+
+function deltaChip(delta){
+  var d = Math.round(delta);
+  if(!d) return '<span class="chip flat">ほぼ定刻</span>';
+  if(d > 0) return '<span class="chip late">+' + d + "分押し</span>";
+  return '<span class="chip early">' + Math.abs(d) + "分巻き</span>";
+}
+
+/* マイ犬の状況 */
+function dogInfo(d){
+  var link = getLink(d.linkId), cls = getClass(link, d.classId);
+  if(!link || !cls) return null;
+  var res = compute(link);
+  var row = null, rowIdx = -1;
+  res.rows.forEach(function(r, i){ if(r.c.id === cls.id){ row = r; rowIdx = i; } });
+  if(!row) return null;
+
+  var from = classFrom(cls);
+  var myZ = Number(d.zekken);
+  if(!isFinite(myZ) || myZ <= 0) myZ = from;
+  myZ = clamp(myZ, from, Math.max(from, classTo(cls)));
+
+  var before = 0;
+  for(var i = 0; i < rowIdx; i++) before += (Number(res.rows[i].c.entries) || 0);
+  var ordinal = before + (myZ - from) + 1;              /* リンク内で何番目に走るか（1始まり） */
+  var dogStart = row.start + (myZ - from) * row.pace / 60;
+  var dogEnd = dogStart + row.pace / 60;
+
+  var info = {
+    dog: d, link: link, cls: cls, res: res, row: row,
+    start: dogStart, end: dogEnd, meas: row.meas, ordinal: ordinal,
+    ahead: null, mins: null, ran: false, pre: !isToday()
+  };
+
+  if(info.pre){
+    info.ahead = ordinal - 1;
+    return info;
+  }
+  var nowM = nowMin();
+  info.ran = nowM >= dogEnd;
+  var live = livePos(res, nowM);
+  if(live){
+    var currentOrdinal = live.done + 1;
+    info.ahead = Math.max(0, ordinal - currentOrdinal);
+    if(live.state === "done") info.ran = true;
+  }
+  info.mins = dogStart - nowM;
+  if(info.ran) info.mins = null;
+  info.live = live;
+  return info;
+}
+
+/* ---------------- タブ ---------------- */
+function setTab(name){
+  S.ui.tab = name;
+  $$("#tabs button").forEach(function(b){ b.classList.toggle("on", b.dataset.tab === name); });
+  ["dog","link","plan","config"].forEach(function(t){
+    var el = document.getElementById("tab-" + t);
+    if(el) el.hidden = (t !== name);
+  });
+  if(name === "plan") renderPlan();
+  if(name === "dog") renderDogs();
+  if(name === "link") renderLinkTab();
+  if(name === "config") renderConfig();
+  if(!$("#tab-" + name).hidden) window.scrollTo(0, 0);
+  save();
+}
+$$("#tabs button").forEach(function(b){
+  b.addEventListener("click", function(){ setTab(b.dataset.tab); });
+});
+
+/* ---------------- 出陳モード ---------------- */
+function renderDogs(){
+  var box = $("#dogList");
+  $("#nowClock").textContent = fmt(nowMin());
+
+  /* 上段のメッセージ：次の犬まで */
+  var infos = S.myDogs.map(dogInfo).filter(Boolean);
+  infos.sort(function(a, b){
+    if(a.ran !== b.ran) return a.ran ? 1 : -1;
+    return a.start - b.start;
+  });
+  var msg = "";
+  var next = infos.filter(function(i){ return !i.ran; })[0];
+  if(!S.myDogs.length) msg = "マイ犬を登録してください";
+  else if(!next) msg = "今日の出走は終わりました";
+  else if(next.ahead === 0) msg = "次は <em>" + esc(next.dog.name) + "</em> の番です！";
+  else msg = "<em>" + esc(next.dog.name) + "</em> まで あと " + next.ahead + "頭";
+  $("#nowMsg").innerHTML = msg;
+
+  if(!infos.length){
+    box.innerHTML =
+      '<div class="card empty">' +
+        '<div class="ei" aria-hidden="true">🐕</div>' +
+        '<h4>マイ犬を登録すると、ここに出ます</h4>' +
+        '<p>犬名・リンク・クラス・ゼッケン番号を入れると、<b>あと何頭</b>・<b>検分</b>・<b>出走予定</b>が大きく表示されます。複数頭・複数リンクOK。</p>' +
+        '<button class="btn primary" id="btnAddDog2">＋ マイ犬を登録</button>' +
+      "</div>";
+    var b2 = $("#btnAddDog2");
+    if(b2) b2.addEventListener("click", function(){ openDogSheet(null); });
+  }else{
+    box.innerHTML = infos.map(dogCard).join("");
+    $$("#dogList .xbtn").forEach(function(b){
+      b.addEventListener("click", function(){ openDogSheet(b.dataset.id); });
+    });
+  }
+
+  /* 補足（補正の状態・本番前） */
+  var note = [];
+  if(!isToday()) note.push("開催日（" + esc(S.event.date) + "）は今日ではないため、時刻は予定のまま表示しています。当日になると「あと約◯分」が出ます。");
+  var linksWithCorr = S.links.filter(function(l){ return S.corr[l.id]; });
+  if(!linksWithCorr.length && S.links.some(function(l){ return l.classes.length; })){
+    note.push("まだ今日の補正がありません。競技が始まったら「⏱ 進行を補正」で、いまのゼッケンと時刻を入れてください。");
+  }
+  $("#dogNote").innerHTML = note.length ? '<div class="banner"><span class="bi">💡</span><span class="bt">' + note.join("<br>") + "</span></div>" : "";
+}
+
+function dogCard(info){
+  var d = info.dog, c = info.cls, link = info.link;
+  var kindCls = c.kind === "AG" ? "ag" : (c.kind === "BEG" ? "beg" : (c.kind === "JP" ? "jp" : "flat"));
+  var kindLabel = c.kind === "AG" ? "AG" : (c.kind === "JP" ? "JP" : (c.kind === "BEG" ? "ビギナー" : "その他"));
+  var aheadTxt, aheadVal;
+  if(info.ran){
+    aheadTxt = "出走"; aheadVal = "済み";
+  }else if(info.ahead != null){
+    aheadTxt = "あと";
+    aheadVal = (info.ahead === 0 ? "次はあなた" : info.ahead + '<small>頭</small>');
+  }else{
+    aheadTxt = "あと"; aheadVal = "—";
+  }
+  var minsTxt = "";
+  if(info.mins != null){
+    if(info.mins < 0) minsTxt = "予定より " + fmtDur(-info.mins) + " 過ぎ";
+    else if(info.mins < 1) minsTxt = "まもなく";
+    else minsTxt = "約" + fmtDur(info.mins);
+  }else if(info.pre){
+    minsTxt = "予定";
+  }else{
+    minsTxt = "—";
+  }
+  var soonCls = (!info.ran && info.mins != null && info.mins <= 10) ? " soon" : "";
+  var measTxt = "";
+  if(info.pre){
+    measTxt = "検分 <b>" + fmt(info.meas) + "</b>";
+  }else{
+    var dm = info.meas - nowMin();
+    measTxt = "検分 <b>" + fmt(info.meas) + "</b>（" + (dm < 0 ? "終了" : "あと" + fmtDur(dm)) + "）";
+  }
+  var countdown = "";
+  if(info.ran){
+    countdown = '<b class="em calm">出走済み</b>';
+  }else if(info.pre){
+    countdown = '<b class="em calm">予定</b>';
+  }else if(info.mins != null){
+    if(info.mins < -1) countdown = '<b class="em">予定より ' + fmtDur(info.mins) + "過ぎ</b>";
+    else if(info.mins < 1) countdown = '<b class="em">まもなく</b>';
+    else countdown = '<b class="em' + (info.mins <= 10 ? "" : " calm") + '">あと約' + fmtDur(info.mins) + "</b>";
+  }
+  var foot = [];
+  foot.push('<span class="chip ' + kindCls + '">' + esc(c.name) + "・" + kindLabel + "</span>");
+  if(info.res.corr){ foot.push(deltaChip(info.res.delta)); }
+  if(info.res.measured) foot.push('<span class="chip ghost">実測 ' + Math.round(info.res.measured) + "秒/頭</span>");
+  else if(info.res.corr) foot.push('<span class="chip ghost">補正済み</span>');
+
+  return '<div class="dog' + (info.ran ? " ran" : (info.ahead === 0 ? " now" : "")) + '">' +
+    '<div class="top">' +
+      '<span class="nm">' + esc(d.name || "名前なし") + "</span>" +
+      '<span class="chip">' + esc(link.name) + "リンク</span>" +
+      '<span class="chip z">' + (Number(d.zekken) || principalFrom(c)) + "番</span>" +
+      '<button class="xbtn" data-id="' + d.id + '" aria-label="この犬を編集・削除">✎</button>' +
+    "</div>" +
+    '<div class="bigs">' +
+      '<div class="big"><span class="k">出走予定</span><b class="v">' + fmt(info.start) + "</b></div>" +
+      '<div class="big"><span class="k">' + aheadTxt + '</span><b class="v' + soonCls + '">' + aheadVal + "</b></div>" +
+    "</div>" +
+    '<div class="sub">' +
+      (countdown ? countdown + " ・ " : "") +
+      measTxt +
+    "</div>" +
+    '<div class="foot">' + foot.join("") + "</div>" +
+  "</div>";
+}
+function principalFrom(c){ return classFrom(c); }
+
+/* マイ犬の登録・編集シート */
+function openDogSheet(id){
+  var d = id ? S.myDogs.filter(function(x){ return x.id === id; })[0] : null;
+  var isNew = !d;
+  if(!d) d = { id: uid(), name: "", linkId: (firstLink() || {}).id || "", classId: "", zekken: null };
+
+  if(!S.links.length){
+    toast("先に進行表（リンクとクラス）を用意してください");
+    setTab("plan");
+    return;
+  }
+  var linkOpts = S.links.map(function(l){
+    return '<option value="' + l.id + '"' + (l.id === d.linkId ? " selected" : "") + ">" + esc(l.name) + "リンク</option>";
+  }).join("");
+
+  $("#sheet").innerHTML =
+    "<h3>" + (isNew ? "マイ犬を登録" : "マイ犬を編集") + "</h3>" +
+    '<label class="fld"><span>犬名（呼び名）</span><input type="text" id="shName" value="' + esc(d.name) + '" placeholder="例）颯葵" autocomplete="off"></label>' +
+    '<div class="grid2" style="margin-bottom:9px">' +
+      '<label class="fld"><span>リンク</span><select id="shLink">' + linkOpts + "</select></label>" +
+      '<label class="fld"><span>ゼッケン番号</span><input type="number" id="shZekken" inputmode="numeric" value="' + (d.zekken == null ? "" : esc(d.zekken)) + '" placeholder="例 42"></label>' +
+    "</div>" +
+    '<label class="fld"><span>クラス</span><select id="shClass"></select></label>' +
+    '<p class="hint" style="margin:9px 0 0">ゼッケン番号からクラスを自動で選びます。違っていれば選び直してください。</p>' +
+    '<div class="btnrow">' +
+      (isNew ? "" : '<button class="btn ghost" id="shDel" style="color:#a63a06;border-color:#f0cdc0">削除</button>') +
+      '<button class="btn ghost" id="shCancel">キャンセル</button>' +
+      '<button class="btn primary" id="shSave">保存</button>' +
+    "</div>";
+
+  var shLink = $("#shLink"), shClass = $("#shClass"), shZ = $("#shZekken");
+
+  function fillClasses(){
+    var link = getLink(shLink.value);
+    var cls = link ? link.classes : [];
+    if(!cls.length){
+      shClass.innerHTML = '<option value="">（クラスがありません）</option>';
+      return;
+    }
+    shClass.innerHTML = cls.map(function(c){
+      var rng = classFrom(c) + "〜" + classTo(c);
+      return '<option value="' + c.id + '">' + esc(c.name) + " " + c.kind + "（" + rng + "・" + (c.entries || 0) + "頭）</option>";
+    }).join("");
+    if(d.classId && cls.some(function(c){ return c.id === d.classId; })) shClass.value = d.classId;
+  }
+  function guessClass(){
+    var link = getLink(shLink.value);
+    if(!link) return;
+    var z = Number(shZ.value);
+    if(!isFinite(z) || z <= 0) return;
+    var hit = link.classes.filter(function(c){ return z >= classFrom(c) && z <= classTo(c); })[0];
+    if(hit) shClass.value = hit.id;
+  }
+
+  fillClasses();
+  if(d.classId) shClass.value = d.classId;
+  shLink.addEventListener("change", function(){ d.linkId = shLink.value; fillClasses(); });
+  shClass.addEventListener("change", function(){ d.classId = shClass.value; });
+  shZ.addEventListener("change", guessClass);
+  if(isNew) shZ.addEventListener("input", guessClass);
+
+  $("#shCancel").addEventListener("click", closeSheet);
+  if(!isNew){
+    $("#shDel").addEventListener("click", function(){
+      if(!confirm("「" + (d.name || "この犬") + "」の登録を削除しますか？")) return;
+      S.myDogs = S.myDogs.filter(function(x){ return x.id !== d.id; });
+      save(); closeSheet(); renderDogs(); toast("削除しました");
+    });
+  }
+  $("#shSave").addEventListener("click", function(){
+    var name = $("#shName").value.trim();
+    var z = Number(shZ.value);
+    if(!name){ toast("犬名を入れてください"); return; }
+    if(!shClass.value){ toast("クラスを選んでください"); return; }
+    if(!isFinite(z) || z <= 0){ toast("ゼッケン番号を入れてください"); return; }
+    var obj = { id: d.id, name: name, linkId: shLink.value, classId: shClass.value, zekken: z };
+    var i = -1;
+    S.myDogs.forEach(function(x, k){ if(x.id === obj.id) i = k; });
+    if(i >= 0) S.myDogs[i] = obj; else S.myDogs.push(obj);
+    save(); closeSheet(); renderDogs(); toast("マイ犬を保存しました");
+  });
+  openSheet();
+}
+
+/* ---------------- リンク全体モード ---------------- */
+function renderLinkTab(){
+  var chips = $("#corrChips"), tchips = $("#tlChips");
+  var sel = S.ui.link && getLink(S.ui.link) ? S.ui.link : (firstLink() ? firstLink().id : "");
+  S.ui.link = sel;
+
+  var chipHtml = S.links.map(function(l){
+    var res = compute(l);
+    var d = Math.round(res.delta);
+    var dd = res.corr ? (d ? (d > 0 ? "+" + d : d) : "±0") : "—";
+    return '<button data-link="' + l.id + '" class="' + (l.id === sel ? "on" : "") + '">' + esc(l.name) + 'リンク<span class="d">' + dd + "</span></button>";
+  }).join("");
+  chips.innerHTML = chipHtml;
+  tchips.innerHTML = chipHtml;
+  $$(".linkchips button", $("#corrCard")).forEach(function(b){
+    b.addEventListener("click", function(){ S.ui.link = b.dataset.link; save(); renderLinkTab(); });
+  });
+  $$("#tlChips button").forEach(function(b){
+    b.addEventListener("click", function(){ S.ui.link = b.dataset.link; save(); renderLinkTab(); });
+  });
+
+  if(!$("#corrTime").value) $("#corrTime").value = fmt(nowMin());
+  $("#corrWhen").textContent = isToday() ? "現在 " + fmt(nowMin()) : (S.event.date ? S.event.date : "");
+
+  var link = getLink(sel);
+  $("#tlBody").innerHTML = link ? timelineHtml(link) : '<p class="hint">リンクがありません。進行表から追加してください。</p>';
+  $("#tlSum").innerHTML = link ? sumHtml(link) : "";
+  $("#tlWhen").textContent = isToday() ? "現在 " + fmt(nowMin()) : "";
+
+  renderCorrResult();
+
+  /* 行タップで何もしない（読み取り専用） */
+}
+
+function timelineHtml(link){
+  var res = compute(link);
+  if(!res.rows.length) return '<p class="hint">クラスがありません。「進行表」タブで追加するか、写真から読み取ってください。</p>';
+  var nowM = isToday() ? nowMin() : null;
+  var live = nowM != null ? livePos(res, nowM) : null;
+
+  return res.rows.map(function(r, i){
+    var c = r.c;
+    var state = "";
+    var zk = "";
+    if(live){
+      if(live.state === "done" || i < live.idx) state = "done";
+      else if(i === live.idx && live.state === "live"){ state = "live"; zk = live.zekken; }
+      else state = "next";
+    }
+    var kindCls = c.kind === "AG" ? "ag" : (c.kind === "BEG" ? "beg" : (c.kind === "JP" ? "jp" : "flat"));
+    var kindLabel = c.kind === "AG" ? "AG" : (c.kind === "JP" ? "JP" : (c.kind === "BEG" ? "ビギナー" : "その他"));
+    var meta = [];
+    meta.push((c.entries || 0) + "頭");
+    meta.push("ゼッケン " + classFrom(c) + "〜" + classTo(c));
+    if(c.size) meta.push(esc(c.size));
+    meta.push("検分 " + fmt(r.meas));
+    meta.push("終了 " + fmt(r.end));
+    var rt;
+    if(state === "live") rt = '<span class="big on">▶ ' + zk + "番</span><span class=\"live\">走行中</span>";
+    else if(state === "done") rt = '<span class="big">済</span>';
+    else rt = '<span class="big">次</span>待ち';
+    var cls2 = state === "live" ? "on" : "";
+    return '<div class="tl ' + state + '">' +
+      '<div class="st">' + fmt(r.start) + "<small>開始</small></div>" +
+      '<div class="mn"><div class="nm">' + esc(c.name) + ' <span class="chip ' + kindCls + '">' + kindLabel + "</span></div></div>" +
+      '<div class="rt">' + rt + "</div>" +
+      '<div class="meta">' + meta.join(" ・ ") + "</div>" +
+    "</div>";
+  }).join("");
+}
+
+function sumHtml(link){
+  var res = compute(link);
+  if(!res.rows.length) return "";
+  var paceTxt;
+  if(res.measured) paceTxt = '<span class="v big">' + Math.round(res.measured) + "秒/頭</span> <span class=\"muted\" style=\"font-size:11px\">（設定 JP" + S.settings.jpSec + " / AG" + S.settings.agSec +
+    " → いま JP" + Math.round(S.settings.jpSec * res.factor) + " / AG" + Math.round(S.settings.agSec * res.factor) + "）</span>";
+  else paceTxt = '<span class="v">JP ' + S.settings.jpSec + "秒 ・ AG " + S.settings.agSec + "秒</span> <span class=\"muted\" style=\"font-size:11px\">（補正なし）</span>";
+  return '<div class="sumcard">' +
+    '<div class="row"><span class="k">現在ペース</span>' + paceTxt + "</div>" +
+    '<div class="row"><span class="k">押し・巻き</span><span class="v">' + deltaChip(res.delta) + "</span></div>" +
+    '<div class="row"><span class="k">終了予測</span><span class="v big">' + fmt(res.end) + "</span>" +
+      (res.baseEnd != null ? '<span class="muted" style="font-size:11px">（予定 ' + fmt(res.baseEnd) + "）</span>" : "") + "</div>" +
+  "</div>";
+}
+
+function renderCorrResult(){
+  var link = getLink(S.ui.link);
+  var box = $("#corrRes");
+  if(!link){ box.innerHTML = ""; return; }
+  var res = compute(link);
+  if(!res.corr){
+    box.innerHTML = '<span class="muted">まだ補正していません（予定どおりで計算中）。</span>';
+    return;
+  }
+  var cls = getClass(link, res.corr.clsId);
+  box.innerHTML =
+    '<span class="pc">今日の実測 ' + Math.round(res.measured || 0) + "秒/頭</span>" +
+    ' <span class="muted">（設定 JP' + S.settings.jpSec + " / AG" + S.settings.agSec + " → いま JP" +
+      Math.round(S.settings.jpSec * res.factor) + " / AG" + Math.round(S.settings.agSec * res.factor) + " 秒）</span><br>" +
+    esc(res.corr.at) + " に " + (cls ? esc(cls.name) + " " + cls.kind : "") + " " + esc(res.corr.zekken) + "番 → " +
+    deltaChip(res.delta) + " ・ 終了予測 <b>" + fmt(res.end) + "</b>";
+}
+
+function applyCorrection(linkId, zekken, atStr, opts){
+  opts = opts || {};
+  var link = getLink(linkId);
+  if(!link || !link.classes.length){ toast("先に進行表を用意してください"); return false; }
+  var z = Number(zekken);
+  if(!isFinite(z) || z <= 0){ toast("ゼッケン番号を入れてください"); return false; }
+  var at = hm(atStr) != null ? String(atStr) : fmt(nowMin());
+  if(hm(at) == null){ toast("時刻の形式が正しくありません"); return false; }
+
+  var base = baselineRows(link);
+  var atm = hm(at);
+  /* ゼッケンが入るクラスを候補に。同じ番号がJP/AGの両方にあるときは、いまの時刻に近いほう */
+  var cand = [];
+  for(var i = 0; i < base.length; i++){
+    if(z >= classFrom(base[i].c) && z <= classTo(base[i].c)) cand.push(i);
+  }
+  var idx = -1;
+  if(cand.length === 1){
+    idx = cand[0];
+  }else if(cand.length > 1){
+    var bestD = 1e9;
+    cand.forEach(function(k){
+      var r = base[k];
+      var d = (atm >= r.start && atm <= r.end) ? 0 : Math.abs((r.start + r.end) / 2 - atm);
+      if(d < bestD){ bestD = d; idx = k; }
+    });
+  }else{
+    /* 範囲が合わない番号は、時刻にいちばん近いクラスへ（頭数・範囲の入力ミス対策ではなく、明示の確認） */
+    var best = 1e9;
+    base.forEach(function(r, k){
+      var dist = Math.abs((r.start + r.end) / 2 - atm);
+      if(dist < best){ best = dist; idx = k; }
+    });
+  }
+  var row = base[idx], c = row.c;
+  if(idx < 0 || !c){
+    toast("リンクにクラスがありません");
+    return false;
+  }
+  if(z < classFrom(c) || z > classTo(c)){
+    toast("このリンクにゼッケン " + z + " 番が見つかりません。クラスを確認してください");
+    return false;
+  }
+
+  /* 消化頭数と経過時間から、今日の実測ペース（1頭あたり秒） */
+  var done = 0, weighted = 0, gaps = 0;
+  for(var i2 = 0; i2 < idx; i2++){
+    var e = Number(base[i2].c.entries) || 0;
+    done += e; weighted += e * paceOf(base[i2].c, 1);
+    gaps += Math.max(0, Number(base[i2 + 1].gap) || 0);   /* クラス間の入替は除いて数える */
+  }
+  var inClass = Math.max(0, z - classFrom(c));
+  done += inClass; weighted += inClass * paceOf(c, 1);
+
+  var measured = null, factor = 1;
+  var timeInClass = atm - row.start;
+  if(inClass >= 3 && timeInClass > 0){
+    /* 同じクラスで3頭以上流れていれば、そのクラスの実測が一番正確（設定との比で全体に反映） */
+    measured = timeInClass * 60 / inClass;
+    var baseOfClass = paceOf(c, 1);
+    if(baseOfClass > 0) factor = clamp(measured / baseOfClass, 0.55, 1.8);
+  }else{
+    var elapsed = atm - base[0].start - gaps;
+    if(done > 0 && elapsed > 0){
+      measured = elapsed * 60 / done;
+      var avgBase = weighted / done;
+      if(avgBase > 0) factor = clamp(measured / avgBase, 0.55, 1.8);
+    }
+  }
+
+  var appliedPace = (measured != null) ? paceOf(c, factor) : null;
+  S.corr[link.id] = {
+    clsId: c.id, zekken: z, at: at, factor: factor, measured: appliedPace,
+    atISO: new Date().toISOString()
+  };
+  S.history.unshift({
+    at: new Date().toISOString(), linkName: link.name, linkId: link.id,
+    clsName: c.name + " " + c.kind, zekken: z, clock: at,
+    measured: measured ? Math.round(measured) : null,
+    factor: Math.round(factor * 100) / 100
+  });
+  if(S.history.length > 60) S.history.length = 60;
+  save();
+
+  if(!opts.silent){
+    var res = compute(link);
+    var d = Math.round(res.delta);
+    toast(link.name + "リンク " + c.name + " " + z + "番で補正（" +
+      (measured ? "実測" + Math.round(measured) + "秒/頭" : "時刻合わせ") +
+      (d ? "・" + (d > 0 ? "+" : "") + d + "分" : "") + "）");
+    renderLinkTab();
+    renderDogs();
+  }
+  return true;
+}
+
+$("#corrBtn").addEventListener("click", function(){
+  if(!S.ui.link){ toast("リンクを選んでください"); return; }
+  applyCorrection(S.ui.link, $("#corrZekken").value, $("#corrTime").value);
+});
+$("#corrZekken").addEventListener("keydown", function(e){ if(e.key === "Enter") $("#corrBtn").click(); });
+$("#btnGoCorr").addEventListener("click", function(){
+  setTab("link");
+  setTimeout(function(){ $("#corrZekken").focus(); }, 120);
+});
+$("#btnAddDog").addEventListener("click", function(){ openDogSheet(null); });
+
+/* ---------------- 進行表（編集） ---------------- */
+function renderPlan(){
+  $("#hdSub").textContent = headerSub();
+  $("#evName").value = S.event.name || "";
+  $("#evDate").value = S.event.date || "";
+  $("#setJp").value = S.settings.jpSec;
+  $("#setAg").value = S.settings.agSec;
+  $("#setMeas").value = S.settings.measureMin;
+  $("#setChange").value = S.settings.changeMin;
+
+  renderPlanCount();
+  renderPlanLinks();
+  renderAiState();
+}
+
+function renderPlanCount(){
+  var n = 0, m = 0;
+  S.links.forEach(function(l){ n++; m += l.classes.length; });
+  $("#planCount").textContent = n + "リンク ・ " + m + "クラス";
+}
+
+function renderPlanLinks(){
+  var box = $("#planLinks");
+  var html = S.links.map(function(l, li){
+    var rows = l.classes.map(function(c, ci){
+      var rng = classFrom(c) + "〜" + classTo(c);
+      var kindLabel = c.kind === "AG" ? "AG" : (c.kind === "JP" ? "JP" : (c.kind === "BEG" ? "ビギナー" : "その他"));
+      return '<div class="cls" data-link="' + l.id + '" data-class="' + c.id + '">' +
+        '<div class="sum" data-toggle="1">' +
+          '<span class="t">' + (hm(c.start) != null ? esc(c.start) : "—") + "</span>" +
+          '<span class="nm">' + esc(c.name) + ' <span class="chip ' + (c.kind === "AG" ? "ag" : c.kind === "JP" ? "jp" : "flat") + '" style="font-size:10px">' + kindLabel + "</span></span>" +
+          '<span class="meta">' + (c.entries || 0) + "頭 ・ " + rng + "</span>" +
+          '<span class="pen">▾</span>' +
+        "</div>" +
+        '<div class="edit">' +
+          '<label class="fld"><span>クラス名</span><input type="text" data-f="name" list="clsNames" value="' + esc(c.name) + '"></label>' +
+          '<label class="fld"><span>種目</span><select data-f="kind">' +
+            opt("JP", "ジャンピング（JP）", c.kind) + opt("AG", "アジリティー（AG）", c.kind) +
+            opt("BEG", "ビギナー", c.kind) + opt("OTHER", "その他", c.kind) +
+          "</select></label>" +
+          '<label class="fld"><span>サイズ（任意）</span><input type="text" data-f="size" value="' + esc(c.size || "") + '" placeholder="S・M / IM・L"></label>' +
+          '<label class="fld"><span>開始時刻</span><input type="time" data-f="start" value="' + esc(c.start || "") + '"></label>' +
+          '<label class="fld"><span>頭数</span><input type="number" data-f="entries" inputmode="numeric" min="0" value="' + (c.entries == null ? "" : c.entries) + '"></label>' +
+          '<label class="fld"><span>検分（分・空欄で既定）</span><input type="number" data-f="measureMin" inputmode="numeric" min="0" value="' + (c.measureMin == null ? "" : c.measureMin) + '"></label>' +
+          '<label class="fld"><span>ゼッケン 開始</span><input type="number" data-f="zekkenFrom" inputmode="numeric" value="' + (c.zekkenFrom == null ? "" : c.zekkenFrom) + '"></label>' +
+          '<label class="fld"><span>ゼッケン 終了</span><input type="number" data-f="zekkenTo" inputmode="numeric" value="' + (c.zekkenTo == null ? "" : c.zekkenTo) + '"></label>' +
+          '<div class="delrow"><button class="btn mini ghost" data-act="delClass" style="color:#a63a06;border-color:#f0cdc0">このクラスを削除</button></div>' +
+        "</div>" +
+      "</div>";
+    }).join("");
+    return '<div class="lk" data-link="' + l.id + '">' +
+      '<div class="lkhead">' +
+        '<span class="lnm">' + esc(l.name) + "リンク</span>" +
+        '<label class="fld"><span>最初の開始</span><input type="time" data-f="linkStart" value="' + esc(l.start || "09:00") + '"></label>' +
+        (S.links.length > 1 ? '<button class="del" data-act="delLink" aria-label="このリンクを削除">✕</button>' : "") +
+      "</div>" +
+      (rows || '<p class="hint" style="margin:8px 0 0">クラスがありません。下の「＋ クラスを追加」から。</p>') +
+    "</div>";
+  }).join("");
+
+  box.innerHTML = '<datalist id="clsNames"><option value="ビギナー1"><option value="ビギナー2"><option value="1度"><option value="2度"><option value="3度"></datalist>' + html;
+
+  /* 開閉 */
+  $$("#planLinks .sum").forEach(function(s){
+    s.addEventListener("click", function(e){
+      if(e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+      var cls = s.parentNode;
+      cls.classList.toggle("open");
+    });
+  });
+  /* 削除 */
+  $$("#planLinks [data-act=delClass]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var clsEl = b.closest(".cls");
+      var link = getLink(clsEl.dataset.link);
+      if(!link) return;
+      if(!confirm("このクラスを削除しますか？")) return;
+      link.classes = link.classes.filter(function(c){ return c.id !== clsEl.dataset.class; });
+      S.myDogs = S.myDogs.filter(function(d){ return !(d.linkId === link.id && d.classId === clsEl.dataset.class); });
+      delete S.corr[link.id];
+      save(); renderPlanLinks(); renderPlanCount(); renderDogs();
+    });
+  });
+  $$("#planLinks [data-act=delLink]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var lk = b.closest(".lk");
+      var link = getLink(lk.dataset.link);
+      if(!link) return;
+      if(!confirm(link.name + "リンクを、クラスごと削除しますか？")) return;
+      S.links = S.links.filter(function(l){ return l.id !== link.id; });
+      S.myDogs = S.myDogs.filter(function(d){ return d.linkId !== link.id; });
+      delete S.corr[link.id];
+      if(S.ui.link === link.id) S.ui.link = "";
+      save(); renderPlanLinks(); renderPlanCount(); renderDogs(); renderLinkTab();
+    });
+  });
+  /* 値の編集 */
+  $$("#planLinks input, #planLinks select").forEach(function(el){
+    el.addEventListener("input", function(){ updatePlanField(el); });
+    el.addEventListener("change", function(){ updatePlanField(el); });
+  });
+}
+
+function opt(v, label, cur){ return '<option value="' + v + '"' + (cur === v ? " selected" : "") + ">" + label + "</option>"; }
+
+function updatePlanField(el){
+  var host = el.closest("[data-link]");
+  if(!host) return;
+  var link = getLink(host.dataset.link);
+  if(!link) return;
+  var f = el.dataset.f;
+  var val = el.value;
+  if(f === "linkStart"){
+    link.start = hm(val) != null ? val : link.start;
+    save();
+    refreshComputedOnly();
+    return;
+  }
+  var clsId = host.dataset.class;
+  var c = getClass(link, clsId);
+  if(!c) return;
+  if(f === "name") c.name = val.trim() || c.name;
+  else if(f === "kind") c.kind = val;
+  else if(f === "size") c.size = val.trim();
+  else if(f === "start") c.start = hm(val) != null ? val : null;
+  else if(f === "entries") c.entries = Math.max(0, Number(val) || 0);
+  else if(f === "measureMin") c.measureMin = (val === "" ? null : Math.max(0, Number(val) || 0));
+  else if(f === "zekkenFrom") c.zekkenFrom = (val === "" ? null : Math.max(1, Number(val) || 1));
+  else if(f === "zekkenTo") c.zekkenTo = (val === "" ? null : Math.max(1, Number(val) || 1));
+
+  /* サマリー行だけ更新（入力のフォーカスを保つ） */
+  var sum = $(".sum", host);
+  if(sum && f !== "start"){
+    if(f === "name" || f === "kind" || f === "entries" || f === "zekkenFrom" || f === "zekkenTo" || f === "size"){
+      var kindLabel = c.kind === "AG" ? "AG" : (c.kind === "JP" ? "JP" : (c.kind === "BEG" ? "ビギナー" : "その他"));
+      sum.querySelector(".nm").innerHTML = esc(c.name) + ' <span class="chip ' + (c.kind === "AG" ? "ag" : c.kind === "JP" ? "jp" : "flat") + '" style="font-size:10px">' + kindLabel + "</span>";
+      sum.querySelector(".meta").textContent = (c.entries || 0) + "頭 ・ " + classFrom(c) + "〜" + classTo(c);
+    }
+  }
+  if(f === "start"){ var t = sum ? sum.querySelector(".t") : null; if(t) t.textContent = hm(c.start) != null ? c.start : "—"; }
+  save();
+  refreshComputedOnly();
+  renderPlanCount();
+}
+
+/* 他のタブの表示だけ軽く更新 */
+function refreshComputedOnly(){
+  if(!document.getElementById("tab-dog").hidden) renderDogs();
+  if(!document.getElementById("tab-link").hidden) renderLinkTab();
+  $("#hdSub").textContent = headerSub();
+}
+
+function headerSub(){
+  var n = 0;
+  S.links.forEach(function(l){ n += l.classes.length; });
+  if(!n) return "進行表を読み込むと、あと何頭・何時ごろ出走かが分かります";
+  var t = S.event.name || "進行表";
+  var d = S.event.date ? "（" + S.event.date.slice(5).replace("-", "/") + "）" : "";
+  return t + d + " ・ " + S.links.length + "リンク " + n + "クラス";
+}
+
+/* イベント・設定の入力 */
+[["evName","name","text"],["evDate","date","text"]].forEach(function(row){
+  var el = document.getElementById(row[0]);
+  el.addEventListener("input", function(){
+    S.event[row[1]] = el.value;
+    save(); refreshComputedOnly();
+  });
+  el.addEventListener("change", function(){ S.event[row[1]] = el.value; save(); refreshComputedOnly(); });
+});
+[["setJp","jpSec"],["setAg","agSec"],["setMeas","measureMin"],["setChange","changeMin"]].forEach(function(row){
+  var el = document.getElementById(row[0]);
+  el.addEventListener("input", function(){
+    var v = Number(el.value);
+    if(!isFinite(v) || v < 0) return;
+    S.settings[row[1]] = v;
+    save();
+    renderPlanCount();
+    refreshComputedOnly();
+  });
+});
+
+$("#btnAddLink").addEventListener("click", function(){
+  var used = S.links.map(function(l){ return l.name; });
+  var name = "A";
+  for(var i = 0; i < 26; i++){
+    var cand = String.fromCharCode(65 + i);
+    if(used.indexOf(cand) < 0){ name = cand; break; }
+  }
+  var link = newLink(name);
+  link.start = "09:00";
+  S.links.push(link);
+  save(); renderPlanLinks(); renderPlanCount();
+  toast(name + "リンクを追加しました");
+});
+
+$("#btnAddClass").addEventListener("click", function(){
+  var link = getLink(S.ui.link) || firstLink();
+  if(!link){ toast("リンクがありません"); return; }
+  link.classes.push({
+    id: uid(), name: "1度", kind: "JP", size: "", entries: 20,
+    zekkenFrom: 1, zekkenTo: 20, start: "", measureMin: null
+  });
+  save(); renderPlanLinks(); renderPlanCount();
+  var last = $$("#planLinks .cls");
+  if(last.length){ last[last.length - 1].classList.add("open"); last[last.length - 1].scrollIntoView({ block: "center" }); }
+  toast("クラスを追加しました");
+});
+
+/* ---------------- AI読み取り ---------------- */
+function aiCfg(){
+  try{
+    var d = JSON.parse(localStorage.getItem(AI_KEY) || "{}") || {};
+    return d;
+  }catch(e){ return {}; }
+}
+function geminiKey(){
+  var d = aiCfg();
+  return (d.keys && d.keys.gemini) ? String(d.keys.gemini) : "";
+}
+function geminiModel(){
+  var d = aiCfg();
+  var m = (d.models && d.models.gemini) ? String(d.models.gemini) : DEFAULT_MODEL;
+  return m || DEFAULT_MODEL;
+}
+function saveGeminiKey(key, model){
+  var d = aiCfg();
+  d.keys = d.keys || {};
+  d.models = d.models || {};
+  var old = d.keys.gemini || "";
+  d.keys.gemini = key;
+  if(model) d.models.gemini = model;
+  if(!d.provider) d.provider = "gemini";
+  localStorage.setItem(AI_KEY, JSON.stringify(d));
+  return old !== key;
+}
+function renderAiState(){
+  var key = geminiKey();
+  $("#aiState").textContent = key ? "キー設定済み" : "キー未設定";
+  $("#aiKeyState").textContent = key ? "設定済み（…" + key.slice(-4) + "）" : "未設定";
+  var kEl = $("#aiKey");
+  if(kEl && !kEl.value) kEl.value = "";
+  var mEl = $("#aiModel");
+  if(mEl && !mEl.value) mEl.value = geminiModel();
+  var inl = $("#aiKeyInline");
+  if(inl) inl.hidden = !!key;
+  $("#aiStat").innerHTML = key
+    ? "モデル: <b>" + esc(geminiModel()) + "</b> ・ キーはこの端末にのみ保存されます。"
+    : "APIキーが未設定です。上の枠に入れるか、「⚙️ 保存」タブの AI設定 から入れてください（コース図アプリで設定済みなら入力不要です）。";
+}
+
+/* 画像を長辺1600pxのJPEGへ */
+function fileToJpeg(file){
+  return new Promise(function(resolve, reject){
+    var img = new Image();
+    var url = URL.createObjectURL(file);
+    img.onload = function(){
+      try{
+        var max = 1600;
+        var w = img.naturalWidth, h = img.naturalHeight;
+        var s = Math.min(1, max / Math.max(w, h));
+        var cv = document.createElement("canvas");
+        cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+        var ctx = cv.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        var dataUrl = cv.toDataURL("image/jpeg", 0.82);
+        URL.revokeObjectURL(url);
+        resolve({ dataUrl: dataUrl, base64: dataUrl.split(",")[1] });
+      }catch(e){ URL.revokeObjectURL(url); reject(e); }
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("画像を読めませんでした")); };
+    img.src = url;
+  });
+}
+
+function aiPrompt(){
+  return [
+    "あなたはJKCアジリティー競技会の進行表（進行予定表・ゼッケン表）を読み取るアシスタントです。",
+    "添付の写真（複数枚）から、リンクごと・クラスごとの出走予定を読み取り、JSONだけを返してください。",
+    "",
+    "【読み取りルール】",
+    "- リンクは「Aリンク」「Bリンク」などの見出しで分ける。見出しが無ければAから順に付ける。",
+    "- クラス名は「ビギナー1」「ビギナー2」「1度」「2度」「3度」など、表の表記のまま。",
+    "- kind は ジャンピング/JP なら \"JP\"、アジリティー/AG なら \"AG\"、ビギナーなど種目の区別が無いものは \"BEG\"、判別できなければ \"OTHER\"。",
+    "- size は「S」「M」「IM」「L」などのサイズ区分。複数あるときは「S・M」のように書く。無ければ空文字。",
+    "- entries は頭数（人数ではない）。",
+    "- ゼッケンは zekkenFrom と zekkenTo（数値）。書かれていなければ null。",
+    "- start は予定開始時刻を \"HH:MM\"（24時間表記）。書かれていなければ null。",
+    "- measureMin は検分（見分）時間が分で書かれていれば数値。無ければ null。",
+    "- 表に無い行を作らない。読み取れない値は null。推測で埋めない。",
+    "- 同じ写真に複数のリンクが写っていれば、すべて出す。",
+    "",
+    "【出力JSON】",
+    '{"event":"大会名","date":"YYYY-MM-DD または null","links":[{"name":"A","classes":[{"name":"1度","kind":"AG","size":"S・M","entries":40,"zekkenFrom":1,"zekkenTo":40,"start":"09:00","measureMin":8}]}]}'
+  ].join("\n");
+}
+
+function stripJson(text){
+  var s = String(text || "").trim();
+  s = s.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  var a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if(a >= 0 && b > a) s = s.slice(a, b + 1);
+  return s;
+}
+
+function callGemini(model, key, prompt, images, retried){
+  var parts = [{ text: prompt }];
+  images.forEach(function(img){
+    parts.push({ inline_data: { mime_type: "image/jpeg", data: img.base64 } });
+  });
+  var body = JSON.stringify({
+    contents: [{ role: "user", parts: parts }],
+    generationConfig: { temperature: 0.1, responseMimeType: "application/json", maxOutputTokens: 8192 }
+  });
+  var url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+  return fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: body
+  }).then(function(res){
+    return res.text().then(function(text){
+      var data = null;
+      try{ data = JSON.parse(text); }catch(e){}
+      if(!res.ok){
+        var msg = (data && data.error) ? (typeof data.error === "string" ? data.error : (data.error.message || "")) : "";
+        if(!msg) msg = String(text || "").slice(0, 300);
+        var err = new Error(msg || ("HTTP " + res.status));
+        err.status = res.status;
+        throw err;
+      }
+      if(!data) throw new Error("AIの返答を読めませんでした");
+      var cand = (data.candidates || [])[0];
+      if(!cand){
+        var pf = data.promptFeedback || {};
+        throw new Error(pf.blockReason ? ("写真または指示がブロックされました（" + pf.blockReason + "）") : "AIの応答が空でした");
+      }
+      var txt = ((cand.content && cand.content.parts) || []).map(function(x){ return x.text || ""; }).join("");
+      if(!txt || !txt.trim()) throw new Error("AIの応答が空でした");
+      if(cand.finishReason === "MAX_TOKENS") throw new Error("AIの返答が途中で切れました。写真の枚数を減らすか、モデルを変えてください。");
+      return txt;
+    });
+  }).catch(function(err){
+    if(!retried && err && (err.status === 503 || err.status === 500)){
+      return new Promise(function(r){ setTimeout(r, 1500); }).then(function(){
+        return callGemini(model, key, prompt, images, true);
+      });
+    }
+    throw err;
+  });
+}
+
+function callGeminiWithFallback(model, key, prompt, images){
+  return callGemini(model, key, prompt, images, false).catch(function(err){
+    var retired = (err && err.status === 404) || /no longer available|not found for model|unknown model|does not exist/i.test(String(err && err.message || ""));
+    if(!retired || model === DEFAULT_MODEL) throw err;
+    saveGeminiKey(key, DEFAULT_MODEL);
+    renderAiState();
+    toast("このモデルは使えないため " + DEFAULT_MODEL + " で読み取ります");
+    return callGemini(DEFAULT_MODEL, key, prompt, images, false);
+  });
+}
+
+var aiBusy = false;
+var pendingFiles = null;
+function readPhotos(files){
+  if(aiBusy) return;
+  var key = geminiKey();
+  if(!key){
+    pendingFiles = files;
+    var inl = $("#aiKeyInline");
+    if(inl) inl.hidden = false;
+    toast("先にAPIキーを入れてください");
+    var k2 = $("#aiKey2");
+    if(k2){ k2.focus(); }
+    return;
+  }
+  var list = Array.prototype.slice.call(files || []).slice(0, 8);
+  if(!list.length) return;
+  aiBusy = true;
+  var prog = $("#aiProg"), bar = $("#aiProg i");
+  prog.hidden = false; bar.style.width = "6%";
+  $("#aiStat").innerHTML = "写真を準備しています…";
+  $("#aiPreview").innerHTML = "";
+
+  var images = [];
+  var chain = Promise.resolve();
+  list.forEach(function(f, i){
+    chain = chain.then(function(){
+      return fileToJpeg(f).then(function(img){
+        images.push(img);
+        bar.style.width = Math.round(8 + (i + 1) / list.length * 40) + "%";
+      });
+    });
+  });
+
+  chain.then(function(){
+    $("#aiStat").innerHTML = "AIが進行表を読み取っています…（" + images.length + "枚）";
+    bar.style.width = "55%";
+    return callGeminiWithFallback(geminiModel(), key, aiPrompt(), images);
+  }).then(function(txt){
+    bar.style.width = "100%";
+    var data;
+    try{ data = JSON.parse(stripJson(txt)); }
+    catch(e){ throw new Error("AIの返答をJSONとして読めませんでした。もう一度お試しください。"); }
+    showAiPreview(data);
+    $("#aiStat").innerHTML = "読み取りました。内容を確認して反映してください。";
+  }).catch(function(err){
+    console.warn(err);
+    $("#aiStat").innerHTML = '<b style="color:#a63a06">読み取れませんでした：</b> ' + esc(err && err.message ? err.message : err);
+  }).then(function(){
+    aiBusy = false;
+    setTimeout(function(){ prog.hidden = true; bar.style.width = "0"; }, 900);
+  });
+}
+
+var pendingAI = null;
+function showAiPreview(data){
+  var links = Array.isArray(data.links) ? data.links : [];
+  var rows = [];
+  links.forEach(function(l, li){
+    var name = String(l.name || String.fromCharCode(65 + li)).replace(/リンク$/, "");
+    (Array.isArray(l.classes) ? l.classes : []).forEach(function(c, ci){
+      var kind = ["JP","AG","BEG","OTHER"].indexOf(c.kind) >= 0 ? c.kind : "JP";
+      rows.push({
+        key: "p" + li + "_" + ci, on: true, link: name,
+        name: String(c.name || "1度"), kind: kind, size: String(c.size || ""),
+        entries: Number(c.entries) || 0,
+        zekkenFrom: c.zekkenFrom == null ? null : Number(c.zekkenFrom),
+        zekkenTo: c.zekkenTo == null ? null : Number(c.zekkenTo),
+        start: hm(c.start) != null ? c.start : "",
+        measureMin: c.measureMin == null || c.measureMin === "" ? null : Number(c.measureMin)
+      });
+    });
+  });
+  if(!rows.length){ $("#aiPreview").innerHTML = '<p class="hint">リンク・クラスを読み取れませんでした。写真を撮り直すか、手入力してください。</p>'; return; }
+  pendingAI = { event: String(data.event || ""), date: /^\d{4}-\d{2}-\d{2}$/.test(String(data.date || "")) ? data.date : "", rows: rows };
+
+  $("#aiPreview").innerHTML =
+    '<div class="sep"></div>' +
+    '<p class="hint" style="margin:0 0 4px"><b>' + esc(pendingAI.event || "（大会名なし）") + "</b>" +
+      (pendingAI.date ? " ・ " + esc(pendingAI.date) : "") + " ・ " + rows.length + "件</p>" +
+    rows.map(function(r, i){
+      return '<label class="prevrow"><input type="checkbox" data-i="' + i + '" checked>' +
+        "<span><span class=\"pn\">" + esc(r.link) + "リンク " + esc(r.name) + " " + r.kind + "</span>" +
+        (r.size ? " ・ " + esc(r.size) : "") + " ・ " + r.entries + "頭 ・ " +
+        (r.zekkenFrom != null ? r.zekkenFrom + "〜" + (r.zekkenTo != null ? r.zekkenTo : "?") : "ゼッケン?") +
+        (r.start ? " ・ " + esc(r.start) + "開始" : "") + "</span></label>";
+    }).join("") +
+    '<div class="btnrow" style="margin-top:9px">' +
+      '<button class="btn ghost sm" id="aiCancel">やめる</button>' +
+      '<button class="btn sm" id="aiAppend">追加する</button>' +
+      '<button class="btn primary sm" id="aiReplace">置きかえる</button>' +
+    "</div>";
+
+  $$("#aiPreview input[type=checkbox]").forEach(function(cb){
+    cb.addEventListener("change", function(){ pendingAI.rows[+cb.dataset.i].on = cb.checked; });
+  });
+  $("#aiCancel").addEventListener("click", function(){ pendingAI = null; $("#aiPreview").innerHTML = ""; });
+  $("#aiAppend").addEventListener("click", function(){ applyAi(false); });
+  $("#aiReplace").addEventListener("click", function(){ applyAi(true); });
+}
+
+function applyAi(replace){
+  if(!pendingAI) return;
+  var rows = pendingAI.rows.filter(function(r){ return r.on; });
+  if(!rows.length){ toast("反映する行を選んでください"); return; }
+  if(replace){
+    if(S.links.some(function(l){ return l.classes.length; }) && !confirm("いまの進行表を、読み取った内容で置きかえますか？")) return;
+    S.links = [];
+    S.myDogs = [];
+    S.corr = {};
+  }
+  if(pendingAI.event && (!S.event.name || replace)) S.event.name = pendingAI.event;
+  if(pendingAI.date && (!S.event.date || replace)) S.event.date = pendingAI.date;
+
+  rows.forEach(function(r){
+    var link = S.links.filter(function(l){ return l.name === r.link; })[0];
+    if(!link){
+      link = newLink(r.link);
+      link.start = r.start || "09:00";
+      S.links.push(link);
+    }
+    var same = link.classes.filter(function(c){
+      return c.name === r.name && c.kind === r.kind && classFrom(c) === (r.zekkenFrom || 1);
+    })[0];
+    var obj = {
+      id: same ? same.id : uid(), name: r.name, kind: r.kind, size: r.size,
+      entries: r.entries, zekkenFrom: r.zekkenFrom, zekkenTo: r.zekkenTo,
+      start: r.start || null, measureMin: r.measureMin
+    };
+    if(same){ Object.keys(obj).forEach(function(k){ same[k] = obj[k]; }); }
+    else link.classes.push(obj);
+  });
+  S.ui.link = S.links.length ? S.links[0].id : "";
+  pendingAI = null;
+  $("#aiPreview").innerHTML = "";
+  save(); renderPlan(); renderDogs();
+  toast(rows.length + "件を進行表に反映しました");
+}
+
+$("#btnSample").addEventListener("click", function(){
+  if(!confirm("テスト用のサンプル進行表（3リンク・11クラス）を読み込みます。\nいまの進行表は置きかわります。よろしいですか？")) return;
+  var today = todayStr();
+  var sample = {
+    event: "テスト大会（サンプル）",
+    date: today,
+    links: [
+      { name: "A", start: "09:00", classes: [
+        { name: "ビギナー1", kind: "BEG", size: "S・M", entries: 8,  zekkenFrom: 1,  zekkenTo: 8,  start: "09:00" },
+        { name: "ビギナー2", kind: "BEG", size: "S・M", entries: 6,  zekkenFrom: 9,  zekkenTo: 14, start: "09:13" },
+        { name: "1度", kind: "JP", size: "S・M", entries: 20, zekkenFrom: 15, zekkenTo: 34, start: "09:24" },
+        { name: "1度", kind: "AG", size: "S・M", entries: 20, zekkenFrom: 35, zekkenTo: 54, start: "09:49" },
+        { name: "2度", kind: "JP", size: "S・M", entries: 15, zekkenFrom: 55, zekkenTo: 69, start: "10:17" }
+      ]},
+      { name: "B", start: "09:00", classes: [
+        { name: "ビギナー1", kind: "BEG", size: "IM・L", entries: 10, zekkenFrom: 101, zekkenTo: 110, start: "09:00" },
+        { name: "1度", kind: "JP", size: "IM・L", entries: 16, zekkenFrom: 111, zekkenTo: 126, start: "09:15" },
+        { name: "1度", kind: "AG", size: "IM・L", entries: 16, zekkenFrom: 127, zekkenTo: 142, start: "09:36" },
+        { name: "2度", kind: "AG", size: "IM・L", entries: 12, zekkenFrom: 143, zekkenTo: 154, start: "09:59" }
+      ]},
+      { name: "C", start: "09:30", classes: [
+        { name: "3度", kind: "JP", size: "S・M", entries: 20, zekkenFrom: 201, zekkenTo: 220, start: "09:30" },
+        { name: "3度", kind: "AG", size: "S・M", entries: 20, zekkenFrom: 201, zekkenTo: 220, start: "09:55" }
+      ]}
+    ]
+  };
+  S.links = [];
+  S.myDogs = [];
+  S.corr = {};
+  S.event.name = sample.event;
+  S.event.date = sample.date;
+  sample.links.forEach(function(l){
+    var link = newLink(l.name);
+    link.start = l.start;
+    l.classes.forEach(function(c){
+      link.classes.push({
+        id: uid(), name: c.name, kind: c.kind, size: c.size, entries: c.entries,
+        zekkenFrom: c.zekkenFrom, zekkenTo: c.zekkenTo, start: c.start, measureMin: null
+      });
+    });
+    S.links.push(link);
+  });
+  S.ui.link = S.links[0].id;
+  save(); renderPlan(); renderDogs(); renderLinkTab();
+  toast("サンプル進行表を読み込みました。次にマイ犬を登録してください");
+});
+
+$("#btnAiSave2").addEventListener("click", function(){
+  var k = $("#aiKey2").value.trim();
+  if(!k){ toast("APIキーを入れてください"); return; }
+  saveGeminiKey(k, geminiModel());
+  renderAiState();
+  $("#aiKey2").value = "";
+  toast("APIキーを保存しました");
+  if(pendingFiles && pendingFiles.length){
+    var f = pendingFiles;
+    pendingFiles = null;
+    setTimeout(function(){ readPhotos(f); }, 200);
+  }
+});
+
+$("#btnCam").addEventListener("click", function(){ $("#fileCam").click(); });
+$("#btnAlbum").addEventListener("click", function(){ $("#fileAlbum").click(); });
+$("#fileCam").addEventListener("change", function(){ readPhotos(this.files); this.value = ""; });
+$("#fileAlbum").addEventListener("change", function(){ readPhotos(this.files); this.value = ""; });
+
+/* ---------------- 設定・連携 ---------------- */
+function renderConfig(){
+  renderAiState();
+  var h = S.history || [];
+  $("#histCount").textContent = h.length ? h.length + "件" : "";
+  if(!h.length){
+    $("#histList").innerHTML = '<p class="hint" style="margin:0">まだ補正はありません。</p>';
+  }else{
+    $("#histList").innerHTML = h.slice(0, 12).map(function(x){
+      var t = new Date(x.at);
+      var clock = isNaN(t.getTime()) ? "" : (p2(t.getMonth() + 1) + "/" + p2(t.getDate()) + " " + p2(t.getHours()) + ":" + p2(t.getMinutes()));
+      return '<div class="histitem"><span class="ht">' + esc(x.clock || "") + "</span>" +
+        '<span class="hm">' + esc(x.linkName) + "リンク " + esc(x.clsName) + " <b>" + esc(x.zekken) + "番</b>" +
+        (x.measured ? " ・ 実測 " + x.measured + "秒/頭" : "") + ' <span class="muted" style="font-size:10px">' + clock + "</span></span></div>";
+    }).join("");
+  }
+  $("#jsonBox").value = "";
+}
+
+/* JSON */
+function exportObj(){
+  return {
+    v: 1, app: "funstyle-timer", savedAt: new Date().toISOString(),
+    event: S.event, settings: S.settings, links: S.links, myDogs: S.myDogs, corr: S.corr
+  };
+}
+function b64url(str){
+  var bytes = new TextEncoder().encode(str), bin = "";
+  for(var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function unb64url(s){
+  s = String(s).replace(/-/g, "+").replace(/_/g, "/");
+  while(s.length % 4) s += "=";
+  var bin = atob(s), bytes = new Uint8Array(bin.length);
+  for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function stateUrl(){
+  return location.origin + location.pathname + "#state=" + b64url(JSON.stringify(exportObj()));
+}
+
+$("#btnUrl").addEventListener("click", function(){
+  var url = stateUrl();
+  copyText(url).then(function(ok){
+    toast(ok ? "共有URLをコピーしました" : "コピーできませんでした。JSONを書き出してください");
+  });
+});
+$("#btnText").addEventListener("click", function(){
+  copyText(situationText()).then(function(ok){ toast(ok ? "いまの状況をコピーしました" : "コピーできませんでした"); });
+});
+$("#btnExport").addEventListener("click", function(){
+  var json = JSON.stringify(exportObj(), null, 1);
+  $("#jsonBox").value = json;
+  var name = "funstyle-timer-" + todayStr().replace(/-/g, "") + ".json";
+  if(navigator.canShare && window.File){
+    try{
+      var f = new File([json], name, { type: "application/json" });
+      if(navigator.canShare({ files: [f] })){ navigator.share({ files: [f], title: "タイムキーパーのバックアップ" }).catch(function(){}); return; }
+    }catch(e){}
+  }
+  try{
+    var blob = new Blob([json], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  }catch(e){ toast("書き出せませんでした。下の枠を長押しでコピーしてください"); }
+});
+$("#btnImport").addEventListener("click", function(){ $("#fileImport").click(); });
+$("#fileImport").addEventListener("change", function(){
+  var f = this.files && this.files[0];
+  this.value = "";
+  if(!f) return;
+  var rd = new FileReader();
+  rd.onload = function(){
+    try{
+      var d = JSON.parse(String(rd.result));
+      if(!d || !Array.isArray(d.links)) throw new Error("形式が違います");
+      if(S.links.some(function(l){ return l.classes.length; }) && !confirm("いまのデータを、読み込むJSONで置きかえますか？")) return;
+      var s = normalizeState(d);
+      s.ui.link = s.links.length ? s.links[0].id : "";
+      S = s;
+      saveNow(); renderPlan(); renderDogs(); renderLinkTab(); renderConfig();
+      toast("JSONを読み込みました");
+    }catch(e){ toast("読み込めませんでした：" + e.message); }
+  };
+  rd.readAsText(f);
+});
+
+$("#btnAiSave").addEventListener("click", function(){
+  var k = $("#aiKey").value.trim();
+  var m = $("#aiModel").value.trim() || DEFAULT_MODEL;
+  if(!k){ toast("APIキーを入れてください"); return; }
+  saveGeminiKey(k, m);
+  renderAiState();
+  toast("AI設定を保存しました");
+});
+$("#btnAiClear").addEventListener("click", function(){
+  var d = aiCfg();
+  if(d.keys) d.keys.gemini = "";
+  localStorage.setItem(AI_KEY, JSON.stringify(d));
+  $("#aiKey").value = "";
+  renderAiState();
+  toast("キーを削除しました");
+});
+
+$("#btnClear").addEventListener("click", function(){
+  if(!confirm("この端末のタイムキーパーのデータをすべて消します。元に戻せません。よろしいですか？")) return;
+  S = defaultState();
+  saveNow();
+  renderPlan(); renderDogs(); renderLinkTab(); renderConfig();
+  setTab("plan");
+  toast("データを消しました");
+});
+
+function copyText(text){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    return navigator.clipboard.writeText(text).then(function(){ return true; }).catch(function(){ return legacyCopy(text); });
+  }
+  return Promise.resolve(legacyCopy(text));
+}
+function legacyCopy(text){
+  try{
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    var ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  }catch(e){ return false; }
+}
+
+function situationText(){
+  var lines = [];
+  var title = S.event.name || "競技会";
+  if(S.event.date) title += "（" + S.event.date + "）";
+  lines.push("【" + title + "】" + fmt(nowMin()) + " 現在");
+  S.links.forEach(function(l){
+    if(!l.classes.length) return;
+    var res = compute(l);
+    var live = isToday() ? livePos(res, nowMin()) : null;
+    var s = l.name + "リンク: ";
+    if(live && live.state === "live") s += live.zekken + "番走行中";
+    else if(live && live.state === "done") s += "終了";
+    else s += "開始前";
+    if(res.measured) s += " ・ 実測" + Math.round(res.measured) + "秒/頭";
+    var d = Math.round(res.delta);
+    if(res.corr) s += " ・ " + (d ? (d > 0 ? "+" + d + "分押し" : Math.abs(d) + "分巻き") : "ほぼ定刻");
+    s += " ・ 終了予測 " + fmt(res.end);
+    lines.push(s);
+  });
+  S.myDogs.map(dogInfo).filter(Boolean).sort(function(a, b){ return a.start - b.start; }).forEach(function(i){
+    lines.push(i.dog.name + ": " + i.link.name + "リンク " + i.cls.name + i.cls.kind + " " + i.dog.zekken + "番 ・ 検分 " +
+      fmt(i.meas) + " ・ 出走 " + fmt(i.start) + (i.ahead != null && !i.ran ? "（あと" + i.ahead + "頭）" : ""));
+  });
+  return lines.join("\n");
+}
+
+/* ---------------- シート ---------------- */
+function openSheet(){ $("#ovl").classList.add("on"); }
+function closeSheet(){ $("#ovl").classList.remove("on"); $("#sheet").innerHTML = ""; }
+$("#ovl").addEventListener("click", function(e){ if(e.target === $("#ovl")) closeSheet(); });
+
+/* ---------------- 起動 ---------------- */
+function handleHash(){
+  var h = location.hash || "";
+  if(h.indexOf("#state=") === 0){
+    try{
+      var d = JSON.parse(unb64url(h.slice(7)));
+      var s = normalizeState(d);
+      s.ui.link = s.links.length ? s.links[0].id : "";
+      S = s;
+      saveNow();
+      history.replaceState(null, "", location.pathname + location.search);
+      setTab("dog");
+      toast("共有URLから読み込みました（" + S.links.length + "リンク）");
+      return true;
+    }catch(e){ console.warn("共有URLを読めませんでした", e); }
+  }else if(h.indexOf("#corr=") === 0){
+    var p = h.slice(6).split(",");
+    var link = S.links.filter(function(l){ return l.name === String(p[0] || "").replace(/リンク$/, ""); })[0] || firstLink();
+    if(link){
+      S.ui.link = link.id;
+      if(applyCorrection(link.id, p[1], p[2] || fmt(nowMin()), { silent: true })){
+        renderDogs(); renderLinkTab(); renderConfig();
+        toast(link.name + "リンク " + p[1] + "番で補正しました");
+      }
+    }
+    history.replaceState(null, "", location.pathname + location.search);
+    return true;
+  }
+  return false;
+}
+
+function boot(){
+  var shared = handleHash();
+  $("#hdSub").textContent = headerSub();
+  if(shared) setTab("dog");
+  else if(S.myDogs.length || S.links.some(function(l){ return l.classes.length; })) setTab("dog");
+  else setTab("plan");
+  renderDogs();
+  renderLinkTab();
+  renderConfig();
+  if(!$("#corrTime").value) $("#corrTime").value = fmt(nowMin());
+}
+
+window.addEventListener("hashchange", function(){ handleHash(); });
+
+/* 15秒ごとに「いま」を更新（入力欄は壊さない） */
+setInterval(function(){
+  $("#nowClock").textContent = fmt(nowMin());
+  if(!document.getElementById("tab-dog").hidden) renderDogs();
+  if(!document.getElementById("tab-link").hidden){
+    $("#corrWhen").textContent = isToday() ? "現在 " + fmt(nowMin()) : (S.event.date || "");
+    $("#tlWhen").textContent = isToday() ? "現在 " + fmt(nowMin()) : "";
+    var link = getLink(S.ui.link);
+    if(link){
+      $("#tlBody").innerHTML = timelineHtml(link);
+      $("#tlSum").innerHTML = sumHtml(link);
+    }
+  }
+}, 15000);
+
+window.addEventListener("storage", function(e){
+  if(e.key === AI_KEY) renderAiState();
+});
+
+boot();
+</script>
+</body>
+</html>

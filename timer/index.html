@@ -43,10 +43,21 @@
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
   .hrow h1 .ti{font-size:15px; margin-right:2px}
+  .hsubrow{display:flex; align-items:center; gap:8px; margin-top:5px}
   .hsub{
-    font-size:11px; margin:5px 0 0; opacity:.86; white-space:nowrap;
-    overflow:hidden; text-overflow:ellipsis;
+    font-size:11px; margin:0; opacity:.86; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0;
   }
+  /* データをクリア（ヘッダー2行目の右端・どのタブでも常に見える） */
+  .clearbtn{
+    flex:none; height:28px; padding:0 9px; border-radius:999px;
+    background:rgba(255,255,255,.94); color:#a8312a; border:1px solid rgba(255,255,255,.75);
+    font-size:11px; font-weight:800; letter-spacing:.02em; white-space:nowrap;
+    display:inline-flex; align-items:center; gap:3px; cursor:pointer;
+    box-shadow:0 1px 6px rgba(0,0,0,.18); -webkit-tap-highlight-color:transparent;
+  }
+  .clearbtn .em{font-size:11px; line-height:1}
+  .clearbtn:active{background:#fbe6e3}
   .hdrkey{
     position:relative; flex:none; margin-left:auto; width:34px; height:34px; padding:0;
     border-radius:10px; border:1px solid rgba(255,255,255,.75); background:#fff; color:var(--brand-d);
@@ -311,7 +322,10 @@
       <span aria-hidden="true">🔑</span><span class="kd" id="aiHeaderDot" aria-hidden="true"></span>
     </button>
   </div>
-  <p class="hsub" id="hdSub">進行表を読み込むと、あと何頭・何時ごろ出走かが分かります</p>
+  <div class="hsubrow">
+    <p class="hsub" id="hdSub">進行表を読み込むと、あと何頭・何時ごろ出走かが分かります</p>
+    <button type="button" class="clearbtn" id="btnClearTop" aria-label="大会情報・進行表・マイ犬・補正履歴をすべてクリアして新規状態に戻す"><span class="em" aria-hidden="true">🗑️</span>データをクリア</button>
+  </div>
 </header>
 
 <nav class="tabs" id="tabs" aria-label="表示の切り替え">
@@ -458,7 +472,7 @@
 
     <div class="card">
       <h3>⚠️ データ</h3>
-      <p class="hint">この端末の保存データ（進行表・マイ犬・補正）をすべて消します。元に戻せません。</p>
+      <p class="hint">この端末の保存データ（大会情報・進行表・マイ犬・補正履歴）をすべてクリアして、新規の状態に戻します。元に戻せません（AI設定・APIキーは残ります）。上の「🗑️ データをクリア」と同じ動作です。</p>
       <button class="btn ghost sm" id="btnClear" style="color:#a63a06; border-color:#f0cdc0">この端末のデータを消す</button>
     </div>
   </section>
@@ -2229,14 +2243,40 @@ $("#fileImport").addEventListener("change", function(){
   rd.readAsText(f);
 });
 
-$("#btnClear").addEventListener("click", function(){
-  if(!confirm("この端末のタイムキーパーのデータをすべて消します。元に戻せません。よろしいですか？")) return;
+/* データをクリア（ヘッダーの「🗑️ データをクリア」と設定タブの「この端末のデータを消す」で共通）
+   S だけを defaultState() に戻す。AI設定（AI_KEY = funstyle_course_ai_v1）はコース図・申込書メーカーと
+   共有しているため、絶対に触らない。 */
+function clearTimerData(){
+  if(!confirm("現在の大会情報・進行表・マイ犬・補正履歴をすべてクリアして、新しい状態に戻しますか？\n（※AI設定・APIキーはそのまま残ります）")) return false;
   S = defaultState();
+
+  /* 画面の補助状態も空に戻す（AI読み取りの途中結果・書き出しJSON・補正の結果と入力） */
+  pendingAI = null;
+  if($("#aiPreview")) $("#aiPreview").innerHTML = "";
+  if($("#aiProg")){
+    $("#aiProg").hidden = true;
+    var pb = $("#aiProg i"); if(pb) pb.style.width = "0%";
+  }
+  if($("#jsonBox")) $("#jsonBox").value = "";
+  if($("#corrRes")) $("#corrRes").innerHTML = "";
+  if($("#corrZekken")) $("#corrZekken").value = "";
+  if($("#corrTime")) $("#corrTime").value = fmt(nowMin());
+
+  /* 共有URLの #state= / 補正の #corr= が残っていれば消す（リロードで戻らないように） */
+  if(location.hash) history.replaceState(null, "", location.pathname + location.search);
+
   saveNow();
   renderPlan(); renderDogs(); renderLinkTab(); renderConfig();
   setTab("plan");
-  toast("データを消しました");
-});
+  /* renderPlan → renderAiState がAI設定の説明文を入れ直すので、最後にもう一度空に */
+  if($("#aiStat")) $("#aiStat").innerHTML = "";
+  window.scrollTo(0, 0);
+  toast("データをクリアしました");
+  return true;
+}
+
+$("#btnClearTop").addEventListener("click", function(){ clearTimerData(); });
+$("#btnClear").addEventListener("click", function(){ clearTimerData(); });
 
 function copyText(text){
   if(navigator.clipboard && navigator.clipboard.writeText){

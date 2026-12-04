@@ -1997,8 +1997,8 @@ function renderPhotoCfg(){
     var cur = S.ring.w + '×' + S.ring.h + 'm';
     if(est){
       hintEl.textContent = photoModeIsDiagram()
-        ? '図面のリンク寸法・方眼から推定します（いまは' + (def ? '初期値' : '') + cur + '）。横長の図面（40×30mなど）は横長のまま入ります。'
-        : '写真からリンクサイズも推定します（いまは' + (def ? '初期値' : '') + cur + '）。';
+        ? '図面のリンク寸法・方眼から推定します（いまは' + (def ? '初期値の' : '') + cur + '）。横長の図面（40×30mなど）は横長のまま入ります。'
+        : '写真からリンクサイズも推定します（いまは' + (def ? '初期値の' : '') + cur + '）。';
     } else if(photoModeIsDiagram()){
       hintEl.textContent = def
         ? '初期値の30×40mです。図面にリンク寸法の記載があれば「変更」で合わせてください。'

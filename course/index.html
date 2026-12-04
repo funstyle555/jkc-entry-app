@@ -1990,9 +1990,16 @@ function renderPhotoCfg(){
   if(sizeEl) sizeEl.textContent = S.ring.w + '×' + S.ring.h + 'm';
   var hintEl = $('photoRingHint');
   if(hintEl){
-    hintEl.textContent = (S.ring.w === 30 && S.ring.h === 40)
-      ? '初期値の30×40mです。小平尾町のリンクは20×38mなので「変更」で合わせてください。'
-      : '写真のリンクと合っていますか？（違うと配置が大きくずれます）';
+    var def = (S.ring.w === 30 && S.ring.h === 40);
+    if(photoModeIsDiagram()){
+      hintEl.textContent = def
+        ? '初期値の30×40mです。図面にリンク寸法の記載があれば「変更」で合わせてください。'
+        : '図面のリンクと合っていますか？（違うと配置が大きくずれます）';
+    } else {
+      hintEl.textContent = def
+        ? '初期値の30×40mです。小平尾町のリンクは20×38mなので「変更」で合わせてください。'
+        : '写真のリンクと合っていますか？（違うと配置が大きくずれます）';
+    }
   }
   renderPhotoModelChips();
 }
@@ -2664,7 +2671,6 @@ var PHOTO_MODE_UI = {
     albumLabel: 'アルバムから選ぶ', albumSub: '1枚でも複数枚でもOK',
     memoTitle: '撮影メモ（任意）',
     memoPlaceholder: '例：リンクの南西側から撮影。手前が入口側。番号札なし。',
-    ringHint: '写真のリンクと違うと大きくずれます（小平尾町は 20×38m）。',
     ringEstLabel: 'リンクサイズも写真から推定する',
     analyze: 'この写真でコース図を作成',
     footnote: 'AIの読み取りは推定です。写真が少ない・遠い・斜めからだと位置はずれるので、作成後にドラッグで調整してください。写真は選んだAI提供元にだけ送られます。',
@@ -2682,7 +2688,6 @@ var PHOTO_MODE_UI = {
     albumLabel: 'スクショ・画像を選ぶ', albumSub: '保存した図面でもOK',
     memoTitle: '図面のメモ（任意）',
     memoPlaceholder: '例：手書きの紙のコース図。1マス2m。1番から15番まで。',
-    ringHint: '図面のリンクと違うと大きくずれます（図面に 20×40m などの記載があれば合わせてください）。',
     ringEstLabel: 'リンクサイズも図面の記載から推定する',
     analyze: 'この図面からコース図を作成',
     footnote: '図面の読み取りは推定です。方眼やスケールの読み違いで全体がずれることがあるので、作成後にドラッグで調整してください。図面は選んだAI提供元にだけ送られます。',
@@ -2713,7 +2718,7 @@ function setPhotoMode(m, opts){
   if($('btnAlbumSub')) $('btnAlbumSub').textContent = ui.albumSub;
   if($('photoMemoTitle')) $('photoMemoTitle').textContent = ui.memoTitle;
   if($('photoMemo')) $('photoMemo').setAttribute('placeholder', ui.memoPlaceholder);
-  if($('photoRingHint')) $('photoRingHint').textContent = ui.ringHint;
+  renderPhotoCfg();
   if($('ckRingEstLabel')) $('ckRingEstLabel').textContent = ui.ringEstLabel;
   if($('btnAnalyzeLabel')) $('btnAnalyzeLabel').textContent = ui.analyze;
   if($('photoFootnote')) $('photoFootnote').textContent = ui.footnote;

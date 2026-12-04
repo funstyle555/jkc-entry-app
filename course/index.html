@@ -116,9 +116,9 @@
   }
   .rrow input::-webkit-outer-spin-button,.rrow input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0;}
   .rrow .ru{font-size:13px; color:#64748B; width:15px; flex:none;}
-  .rpresets{display:flex; gap:6px; margin:8px 0 7px;}
+  .rpresets{display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 7px;}
   .rpre{
-    flex:1; min-height:48px; padding:6px 4px; border-radius:12px;
+    flex:1 1 58px; min-height:48px; padding:6px 4px; border-radius:12px;
     background:#F1F5F9; border:1.5px solid #DDE5EC; color:#20404C;
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     line-height:1.2; font-size:13.5px; font-weight:800; font-variant-numeric:tabular-nums;
@@ -457,6 +457,7 @@
     </div>
     <div class="rpresets">
       <button class="rpre" data-rsize="30,40">30×40<small>標準</small></button>
+      <button class="rpre" data-rsize="40,30">40×30<small>横長</small></button>
       <button class="rpre" data-rsize="20,38">20×38<small>小平尾町</small></button>
       <button class="rpre" data-rsize="20,40">20×40<small>&nbsp;</small></button>
       <button class="rpre" data-rsize="24,40">24×40<small>&nbsp;</small></button>
@@ -532,6 +533,7 @@
       </div>
       <div class="frow" style="gap:6px;flex-wrap:wrap">
         <button class="pill" data-size="30,40">30×40 標準</button>
+        <button class="pill" data-size="40,30">40×30 横長</button>
         <button class="pill" data-size="20,38">20×38 小平尾町</button>
         <button class="pill" data-size="20,40">20×40</button>
         <button class="pill" data-size="24,40">24×40</button>
@@ -1991,14 +1993,16 @@ function renderPhotoCfg(){
   var hintEl = $('photoRingHint');
   if(hintEl){
     var def = (S.ring.w === 30 && S.ring.h === 40);
+    var est = !!($('ckRingEst') && $('ckRingEst').checked);
+    var estNote = est ? '（サイズも' + (photoModeIsDiagram() ? '図面' : '写真') + 'から推定して置き換えます）' : '';
     if(photoModeIsDiagram()){
       hintEl.textContent = def
-        ? '初期値の30×40mです。図面にリンク寸法の記載があれば「変更」で合わせてください。'
-        : '図面のリンクと合っていますか？（違うと配置が大きくずれます）';
+        ? '初期値の30×40mです。図面にリンク寸法の記載があれば「変更」で合わせてください。' + estNote
+        : '図面のリンクと合っていますか？（違うと配置が大きくずれます）' + estNote;
     } else {
       hintEl.textContent = def
-        ? '初期値の30×40mです。小平尾町のリンクは20×38mなので「変更」で合わせてください。'
-        : '写真のリンクと合っていますか？（違うと配置が大きくずれます）';
+        ? '初期値の30×40mです。小平尾町のリンクは20×38mなので「変更」で合わせてください。' + estNote
+        : '写真のリンクと合っていますか？（違うと配置が大きくずれます）' + estNote;
     }
   }
   renderPhotoModelChips();
@@ -2662,6 +2666,9 @@ function aiFail(title, body, detail){
    入力タイプ：リンクの写真 / 紙・図面のスクショ
    ======================================================= */
 var photoMode = 'link';
+/* リンクサイズ推定のチェックは、ユーザーが自分で切り替えたらその意思を保つ。
+   null = まだ触っていない → モードの既定（図面モード=ON / リンク写真モード=OFF）に従う。 */
+var ringEstExplicit = null;
 var PHOTO_MODE_UI = {
   link: {
     sheetTitle: '📷 写真からコース図',
@@ -2701,6 +2708,18 @@ var PHOTO_MODE_UI = {
 function photoModeIsDiagram(){ return photoMode === 'diagram'; }
 function photoModeUI(){ return PHOTO_MODE_UI[photoModeIsDiagram() ? 'diagram' : 'link']; }
 
+/* リンクサイズ推定の既定：図面モードはON（横長図面を90度回転させないため）、
+   リンク写真モードはOFF。ただしユーザーが明示的に切り替えた後は、その選択を優先する。 */
+function syncRingEstDefault(){
+  var ck = $('ckRingEst');
+  if(!ck) return;
+  if(ringEstExplicit === null) ck.checked = photoModeIsDiagram();
+}
+function setRingEstExplicit(v){
+  ringEstExplicit = !!v;
+  syncRingEstDefault();
+}
+
 function setPhotoMode(m, opts){
   photoMode = (m === 'diagram') ? 'diagram' : 'link';
   var ui = photoModeUI();
@@ -2720,6 +2739,7 @@ function setPhotoMode(m, opts){
   if($('photoMemo')) $('photoMemo').setAttribute('placeholder', ui.memoPlaceholder);
   renderPhotoCfg();
   if($('ckRingEstLabel')) $('ckRingEstLabel').textContent = ui.ringEstLabel;
+  syncRingEstDefault();
   if($('btnAnalyzeLabel')) $('btnAnalyzeLabel').textContent = ui.analyze;
   if($('photoFootnote')) $('photoFootnote').textContent = ui.footnote;
   if($('photoLoadingTitle')) $('photoLoadingTitle').textContent = ui.loadingTitle;
@@ -2837,7 +2857,7 @@ function buildDiagramPrompt(imgCount){
     '',
     '【いちばん大事なこと】',
     'いきなり座標を書かず、必ず Step1 → Step2 → Step3 の順に考え、その内容をJSONの先頭フィールド "analysis" に書いてから "obstacles" を書く。',
-    '最も多いミスは「障害物の数え漏らし」「番号の読み飛ばし」「方眼1マスと実寸の取り違え」。Step1の枠と方眼の確認、Step2の全数カウント、Step3の検算を省略しない。',
+    '最も多いミスは「障害物の数え漏らし」「番号の読み飛ばし」「方眼1マスと実寸の取り違え」「横長の図面を90度回転して縦長に詰める」「上下の反転忘れ」「バーの向きを進行方向と取り違える」。Step1の枠・方眼・向きの確認、Step2の全数カウント、Step3の検算を省略しない。',
     '図面に書かれていない障害物を想像で足さない（数え漏らしより「無いものを足さない」を優先する）。',
     '',
     '【Step1: 図面の外枠・方眼・向きの読み取り】',
@@ -2845,8 +2865,16 @@ function buildDiagramPrompt(imgCount){
     '- 紙を斜めから撮った写真は、紙の4隅を長方形に補正した「真上から見た平面」として読む。台形の歪み・紙の傾き・レンズの歪みをそのまま座標にしない。',
     '- 方眼があれば「1マス＝何m」を読み取る（例：1マス1m、1マス2m）。マスの数×1マスの実寸がリンク寸法と合うか確かめる。食い違うときはリンク寸法の記載を優先する。',
     '- リンク寸法の記載（20×40m、30×40m など）、S（スタート）・F／G（ゴール）の表記、方位記号（Nの矢印）、スケールバー、凡例・障害物の略号があればすべて読み取る。',
-    '- 図面の向きを決める：S が手前・下側に描かれていれば y=0 側を手前とする。方位記号があれば N が +y（奥）になるように座標系をそろえる。決めた向きを analysis に書く。',
+    '- 図面の向きを決める：S が下側（縦目盛りの大きい側）に描かれていれば、上下反転した後は y=0 側（手前）になる。方位記号があれば N が +y（奥）になるように座標系をそろえる。決めた向きを analysis に書く。',
+    '- 画像を絶対に90度回転させない。見たままの上下左右で配置する。図面が横長（幅>高さ、例：40×30m）なら ring も横長 {"w":40,"h":30} として出力し、縦長（30×40）に詰めない。',
     '- 複数枚あるときは、1枚目を全体図とし、他の写真は同じ図面の拡大・別の角度として統合する（同じ障害物を二重に数えない）。',
+    '',
+    '【上下の向きと y 座標の変換（最重要）】',
+    '- SmarterAgilityなどの図面は、上端が 0 で下に向かって数値が増える（例：上=0、下=30）。',
+    '- このアプリの座標系は、下端が y=0、上端が y=h（h はリンクの奥行）。',
+    '- したがって、図面に上から測った縦目盛り y_top がある場合は、必ず y = h - y_top で上下反転して変換する（例：40×30の図面で、上端から4mの位置なら y = 30 - 4 = 26）。',
+    '- 目盛りの数値をそのまま y に書かない（そのままだと図面が上下逆さまになる）。',
+    '- トンネルの s / e も、図面から読んだ縦目盛りを y = h - y_top で変換してから書く。',
     '',
     '【Step2: 障害物の全数カウントと番号・動線の読み取り（最重要）】',
     '- 図面を端から端まで見て、種類別に描かれている数を数える：hurdle（ハードル・二重・スプレッド）、wall（ウォール）、aframe（Aフレーム）、dogwalk（ドッグウォーク）、seesaw（シーソー）、tire（タイヤ）、tunnel（トンネル）、slalom（スラローム）、longjump（ロングジャンプ）。',
@@ -2858,21 +2886,28 @@ function buildDiagramPrompt(imgCount){
     '',
     '【Step3: 1m単位の実寸座標・向きの決定と検算】',
     '- リンク左下を原点(0,0)とし、1m単位の座標で x（右方向）・y（奥方向）を決める。0<=x<=' + w + '、0<=y<=' + h + ' に必ず収める。',
-    '- angle は東（x軸プラス）を0°とし、上から見て反時計回り（deg）。図面の線の向きをそのまま写す。',
-    '- ハードル：バーは長さ1.2m、angle はバーの向き（図面のバー線の向き）。ウイングの線は無視してよい。',
+    '- step1のとおり図面の縦目盛りは y = h - y_top で下原点に変換する。x は図面の左端（0）から右向きにそのまま使う。',
+    '- ハードル・ウォール・タイヤ：バーは長さ1.2m。angle は「バーの線の向き」。ウイングの線は無視してよい。',
     '- スラローム：12本・間隔0.6m・全長6.6m。angle はポールが並ぶ列の向き（長さ方向）。x,y は12本の中央。',
     '- Aフレーム3.7m、ドッグウォーク11.2m（登り3.7m＋平坦3.8m＋下り3.7m）、シーソー3.66m、トンネル直径0.6m。図面の線の長さが標準寸法と合っているか確かめ、違うときは標準寸法に合わせる。',
-    '- トンネルは入り s と出口 e の座標、bend は s→e の弦の左側への膨らみ（-3〜3m、まっすぐ0）。図面のトンネルの曲がりをそのまま再現する。',
     '- 方眼に沿って描かれた図面は、障害物の中心と方眼の交点で座標を決め、0.5m単位に丸めてよい。',
     '- 障害物の縁どうしは1.5m以上離す（図面で明らかに交差している組合せは例外）。',
-    '- 最後に次の点を検算し、その結果を analysis.checks に書く：counts合計＝obstacles数、スラローム12本=6.6m、ハードル1.2m、ドッグウォーク11.2mがリンク内に収まるか、すべての座標が 0<=x<=w・0<=y<=h か、angle が図面の線と合うか。',
+    '- 最後に次の点を検算し、その結果を analysis.checks に書く：図面を90度回転していないか（横長の図面を縦長にしていないか）、上端0の目盛りを y = h - y_top で下原点に変換したか、ハードルのバーの縦・横が図面と一致しているか（縦線なら angle=90・横線なら angle=0）、counts合計＝obstacles数、スラローム12本=6.6m、ハードル1.2m、ドッグウォーク11.2mがリンク内に収まるか、すべての座標が 0<=x<=w・0<=y<=h か。',
+    '',
+    '【向き（angle）の決め方（最重要）】',
+    '- angle は東（x軸プラス）を0°とし、上から見て反時計回り（deg）。',
+    '- 「走る方向」ではなく、図面上の線の向きを写す。',
+    '- ハードル・ウォール・タイヤ：バー（板）の線の向きを angle にする。図面上でバーが縦線（｜）なら angle = 90、横線（―）なら angle = 0。右上がり斜め（／）なら angle = 45、右下がり斜め（＼）なら angle = 135。',
+    '- ドッグウォーク・Aフレーム・シーソー・スラローム：長い板またはポールの列が、図面上で横向き（―）なら angle = 0、縦向き（｜）なら angle = 90。',
+    '- トンネル：図面上で見えている入口 s と出口 e の座標をそのまま y = h - y_top で取る。進行方向が s → e になるようにし、bend は s → e の向きに対して左側へ膨らむならプラス、右側へ膨らむならマイナスにする。',
+    '- 図面の線と90度ずれていたら、走る向き（進行方向）を写してしまったミス。',
     '',
     '【JKC/FCI標準の実寸（配置の目安）】',
     'ハードル：バー1.2m・ウイング込み約2.5〜3m／Aフレーム：長さ3.7m／ドッグウォーク：長さ11.2m／シーソー：長さ3.66m／スラローム：12本・間隔0.6m・全長6.6m／トンネル：直径0.6m',
     '',
     '【このリンク】',
-    estRing ? '- リンクサイズは図面の記載・方眼のマス数・縦横比から推定し、ring に実測値（目安 ' + w + '×' + h + 'm）を書く。\n- 推定した寸法に合わせて x,y を割り付ける。'
-            : '- 幅 ' + w + 'm × 奥行 ' + h + 'm（図面の縦横比が違って見えても、この寸法のリンクに当てはめて座標を書き、ring もこの値のまま書く）。',
+    estRing ? '- リンクサイズは図面の記載・方眼のマス数・縦横比から推定し、ring に実寸を書く（目安 ' + w + '×' + h + 'm）。\n- 図面が横長（幅>高さ、例：40×30m）なら ring も横長 {"w":40,"h":30} にする。縦長に回転して詰めない。\n- 推定した寸法に合わせて x,y を割り付ける。'
+            : '- 幅 ' + w + 'm × 奥行 ' + h + 'm（この寸法のリンクに当てはめて座標を書く）。\n- 画像を90度回転させてこの寸法に合わせないこと。図面が横長（幅>高さ）のときは横長のまま配置し、ring には図面の縦横（例 {"w":40,"h":30}）を書く。',
     '',
     '【出力ルール】',
     '- 返答はJSONオブジェクト1つだけ。前置き・説明・Markdownのコードフェンス（```）は禁止。',
@@ -2884,7 +2919,7 @@ function buildDiagramPrompt(imgCount){
     '【スキーマ（この順番で。analysis を先頭に）】',
     '{"analysis":{"frame":"リンクの4辺をどう決めたか","grid":"方眼1マス=??m・リンク寸法の記載","orientation":"S/Fの位置と座標系の向き","numbers":"図面で読めた番号と順番",' +
       '"counts":{"hurdle":0,"wall":0,"aframe":0,"dogwalk":0,"seesaw":0,"tire":0,"tunnel":0,"slalom":0,"longjump":0},' +
-      '"checks":"counts合計=obstacles数、スラローム12本=6.6m、座標がリンク内か、角度の検算結果"},' +
+      '"checks":"図面を90度回転していないか、y=h-y_top の上下反転をしたか、ハードルのバーの縦・横が図面と一致するか、counts合計=obstacles数、スラローム12本=6.6m、座標がリンク内か"},' +
       '"title":"図面から作成","ring":{"w":' + w + ',"h":' + h + '},' +
       '"obstacles":[{"id":"o1","type":"hurdle","x":3.6,"y":7.4,"angle":14,"length":1.2},' +
       '{"id":"o2","type":"tunnel","s":{"x":6,"y":21.5},"e":{"x":8,"y":26},"bend":0.3,"width":0.6}],' +
@@ -3643,7 +3678,11 @@ function bind(){
     var bodyEl = $('photoSheet').querySelector('.sheetbody');
     if(bodyEl) bodyEl.scrollTop = 0;
   });
-  $('ckRingEst').addEventListener('change', function(){ /* 次回の解析から反映 */ });
+  $('ckRingEst').addEventListener('change', function(){
+    /* ユーザーが自分で切り替えた（以降はモードを変えてもこの選択を保つ） */
+    setRingEstExplicit($('ckRingEst').checked);
+    renderPhotoCfg();
+  });
 
   /* AI設定シート */
   var aiSheet = $('aiSheet');

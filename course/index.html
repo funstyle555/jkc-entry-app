@@ -1193,8 +1193,9 @@ function obstacleSvg(o, hitPad){
 /* =======================================================
    SVG描画：番号札・動線・選択ハンドル
    ======================================================= */
-function cardOffset(o){
-  var c = { x:S.ring.w/2, y:S.ring.h/2 };
+function cardOffset(o, ring){
+  var r = ring || S.ring;
+  var c = { x:r.w/2, y:r.h/2 };
   var ang = (o.type === 'tunnel')
     ? Math.atan2(o.e.y - o.s.y, o.e.x - o.s.x) / D2R
     : (o.angle || 0);
@@ -1205,8 +1206,8 @@ function cardOffset(o){
   var p1 = { x:a.x + n1.x*dist, y:a.y + n1.y*dist };
   var p2 = { x:a.x + n2.x*dist, y:a.y + n2.y*dist };
   var m = 0.75;
-  var in1 = (p1.x > m && p1.x < S.ring.w-m && p1.y > m && p1.y < S.ring.h-m);
-  var in2 = (p2.x > m && p2.x < S.ring.w-m && p2.y > m && p2.y < S.ring.h-m);
+  var in1 = (p1.x > m && p1.x < r.w-m && p1.y > m && p1.y < r.h-m);
+  var in2 = (p2.x > m && p2.x < r.w-m && p2.y > m && p2.y < r.h-m);
   /* リンク内に収まる側を優先。両方同じなら中心から遠い側（コースの外側）へ */
   if(in1 && !in2) return { x:n1.x*dist, y:n1.y*dist };
   if(in2 && !in1) return { x:n2.x*dist, y:n2.y*dist };
@@ -2888,6 +2889,15 @@ function buildDiagramPrompt(imgCount){
     '- スタート・ゴールも動線の始点・終点として読み、sequence の最初と最後が合うか確かめる。',
     '- counts の合計と obstacles の個数は必ず一致させる。合わないときは図面を見直して数え直す。',
     '',
+    '【番号札の位置（label）を図面のとおりに写す（重要）】',
+    '- 図面の番号（①、②…の丸数字や小さな番号札）は、障害物のすぐ脇の決まった側に描かれている。番号が障害物の右上にある図面もあれば、左下・真上・真横にある図面もある。',
+    '- 番号ごとに、図面に書かれた番号の中心位置を読み、その障害物の label に {"x":…,"y":…} で書く。x は図面の左端0から右向きの実寸、y は y = h - y_top で下原点に変換した実寸（どちらも1m単位の数値）。',
+    '- 障害物のどの側（上下左右）に番号札があるかをそのまま写す。例：番号が障害物中心の右上にあれば label は障害物中心より x も y も大きい値、左下にあれば x も y も小さい値、真上なら x はほぼ同じで y が大きい値、真横なら y はほぼ同じで x だけずれる。',
+    '- label は障害物の中心座標を流用しない。番号の丸・文字の中心を図面から測る（図面では障害物の中心から0.6〜1.5mほど離れていることが多い）。',
+    '- 同じ障害物に番号が2つ以上あるとき（例：3 と 12）は、そのうち図面で先に読む番号の位置を label にしてよい。',
+    '- 番号が読み取れない・番号札が描かれていない障害物は label を省略してよい（省略するとアプリが障害物の外側に自動で置く）。',
+    '- アプリはこの label と既定の表示位置との差だけ番号札をずらし、図面と同じ側に表示する。番号の側を適当にすると番号札が図面と逆側に出るので、Step3で必ず見直す。',
+    '',
     '【Step3: 1m単位の実寸座標・向きの決定と検算】',
     '- リンク左下を原点(0,0)とし、1m単位の座標で x（右方向）・y（奥方向）を決める。0<=x<=' + w + '、0<=y<=' + h + ' に必ず収める。',
     '- Step1のとおり、図面の縦目盛りは y = h - y_top で下原点に変換する。x は図面の左端（0）から右向きにそのまま使う。',
@@ -2906,7 +2916,7 @@ function buildDiagramPrompt(imgCount){
     '- 図面の線と90度ずれていたら、走る向き（進行方向）を写してしまったミス。',
     '',
     '【Step3の検算】',
-    '- 最後に次の点を検算し、その結果を analysis.checks に書く：図面を90度回転していないか（横長の図面を縦長にしていないか）、上端0の目盛りを y = h - y_top で下原点に変換したか、ハードルのバーの縦・横が図面と一致しているか（縦線なら angle=90・横線なら angle=0）、counts合計＝obstacles数、スラローム12本=6.6m、ハードル1.2m、ドッグウォーク11.2mがリンク内に収まるか、すべての座標が 0<=x<=w・0<=y<=h か。',
+    '- 最後に次の点を検算し、その結果を analysis.checks に書く：図面を90度回転していないか（横長の図面を縦長にしていないか）、上端0の目盛りを y = h - y_top で下原点に変換したか、ハードルのバーの縦・横が図面と一致しているか（縦線なら angle=90・横線なら angle=0）、counts合計＝obstacles数、スラローム12本=6.6m、ハードル1.2m、ドッグウォーク11.2mがリンク内に収まるか、すべての座標が 0<=x<=w・0<=y<=h か、番号札の label が図面の番号と同じ側（上下左右）にあるか。',
     '',
     '【JKC/FCI標準の実寸（配置の目安）】',
     'ハードル：バー1.2m・ウイング込み約2.5〜3m／Aフレーム：長さ3.7m／ドッグウォーク：長さ11.2m／シーソー：長さ3.66m／スラローム：12本・間隔0.6m・全長6.6m／トンネル：直径0.6m',
@@ -2923,12 +2933,12 @@ function buildDiagramPrompt(imgCount){
     '- 読み取れなかった番号・かすれて読めない障害物があれば note に短く書く（例："右側の2つの番号が読み取れません"）。',
     '',
     '【スキーマ（この順番で。analysis を先頭に）】',
-    '{"analysis":{"frame":"リンクの4辺をどう決めたか","grid":"方眼1マス=??m・リンク寸法の記載","orientation":"S/Fの位置と座標系の向き","numbers":"図面で読めた番号と順番",' +
+    '{"analysis":{"frame":"リンクの4辺をどう決めたか","grid":"方眼1マス=??m・リンク寸法の記載","orientation":"S/Fの位置と座標系の向き","numbers":"図面で読めた番号と順番","labels":"番号札が各障害物のどの側（右上・左下など）にあったか",' +
       '"counts":{"hurdle":0,"wall":0,"aframe":0,"dogwalk":0,"seesaw":0,"tire":0,"tunnel":0,"slalom":0,"longjump":0},' +
-      '"checks":"図面を90度回転していないか、y=h-y_top の上下反転をしたか、ハードルのバーの縦・横が図面と一致するか、counts合計=obstacles数、スラローム12本=6.6m、座標がリンク内か"},' +
+      '"checks":"図面を90度回転していないか、y=h-y_top の上下反転をしたか、ハードルのバーの縦・横が図面と一致するか、counts合計=obstacles数、スラローム12本=6.6m、座標がリンク内か、番号札の側が図面と同じか"},' +
       '"title":"図面から作成","ring":{"w":' + w + ',"h":' + h + '},' +
-      '"obstacles":[{"id":"o1","type":"hurdle","x":3.6,"y":7.4,"angle":90,"length":1.2},' +
-      '{"id":"o2","type":"tunnel","s":{"x":6,"y":21.5},"e":{"x":8,"y":26},"bend":0.3,"width":0.6}],' +
+      '"obstacles":[{"id":"o1","type":"hurdle","x":3.6,"y":7.4,"angle":90,"length":1.2,"label":{"x":4.6,"y":8.2}},' +
+      '{"id":"o2","type":"tunnel","s":{"x":6,"y":21.5},"e":{"x":8,"y":26},"bend":0.3,"width":0.6,"label":{"x":5.0,"y":22.6}}],' +
       '"sequence":["o1","o2"],"note":""}',
     '',
     '【type（この9種類だけ）】',
@@ -3225,9 +3235,16 @@ function buildCourseFromAI(obj){
       JSON.stringify(obj).slice(0, 400));
   }
 
-  var out = [], byRawId = {}, byIndex = [];
+  var out = [], byRawId = {}, byIndex = [], rawLabels = [];
+  function labelOf(raw){
+    var lb = raw && raw.label;
+    if(!lb || typeof lb !== 'object') return null;
+    var lx = parseFloat(lb.x), ly = parseFloat(lb.y);
+    if(!isFinite(lx) || !isFinite(ly)) return null;
+    return { x:lx, y:ly };
+  }
   rawList.forEach(function(raw, i){
-    if(!raw || typeof raw !== 'object') return;
+    if(!raw || typeof raw !== 'object'){ rawLabels.push(null); return; }
     var type = TYPE_MAP[String(raw.type || raw.kind || raw.name || '').toLowerCase().replace(/[\s_\-（）()]/g, '')] || 'hurdle';
     var d = defaultParams(type);
     var id = 'o' + (out.length + 1);
@@ -3271,9 +3288,23 @@ function buildCourseFromAI(obj){
     o.name = nm || (TYPE_LABEL[type] + ' ' + id.slice(1));
     out.push(o);
     byIndex.push(id);
+    rawLabels.push(labelOf(raw));
     if(raw.id != null) byRawId[String(raw.id)] = id;
   });
   if(!out.length) throw aiFail('障害物を読み取れませんでした', 'もう一度お試しください。');
+
+  /* 図面の番号札の位置（label）→ 既定の表示位置からのずれ labelOffsets に変換。
+     描画（cardsSvg）と同じ anchor＋cardOffset を、解析結果のリング寸法で計算する。 */
+  var labelOffsets = {};
+  var ringForLabel = { w:w, h:h };
+  out.forEach(function(o, i){
+    var lb = rawLabels[i];
+    if(!lb) return;
+    var a = anchor(o), base = cardOffset(o, ringForLabel);
+    var dx = clamp(lb.x - (a.x + base.x), -6, 6);
+    var dy = clamp(lb.y - (a.y + base.y), -6, 6);
+    labelOffsets[o.id] = { dx: round(dx, 2), dy: round(dy, 2) };
+  });
 
   /* コース順 */
   var seqRaw = Array.isArray(obj.sequence) ? obj.sequence.slice()
@@ -3310,7 +3341,7 @@ function buildCourseFromAI(obj){
     /* 図面モードは「図面から作成 M/D」、写真モードは「写真から作成 M/D」 */
     title = (photoModeIsDiagram() ? '図面から作成 ' : '写真から作成 ') + (new Date().getMonth()+1) + '/' + new Date().getDate();
   }
-  return { title: title, ring: { w:w, h:h }, obstacles: out, sequence: seq,
+  return { title: title, ring: { w:w, h:h }, obstacles: out, sequence: seq, labelOffsets: labelOffsets,
            note: (typeof obj.note === 'string' ? obj.note.trim().slice(0, 300) : '') };
 }
 

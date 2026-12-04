@@ -267,6 +267,16 @@
   }
   .pshead .x:active{background:#E1E8EE;}
 
+  .pmode{display:flex; gap:5px; margin:0 0 9px; padding:4px; background:#EDF3F6; border:1px solid #DDE7ED; border-radius:12px;}
+  .pmode .pmbtn{
+    flex:1; min-width:0; min-height:40px; border-radius:9px; background:transparent; border:0;
+    font-size:12.5px; font-weight:800; color:#4A6876; line-height:1.2; padding:4px 2px;
+    display:flex; align-items:center; justify-content:center; text-align:center;
+  }
+  .pmode .pmbtn.on{background:#fff; color:#0B4B5C; box-shadow:0 1px 5px rgba(3,32,40,.16);}
+  .pmode .pmbtn:active{background:#E2EEF3;}
+  .pmode .pmbtn.on:active{background:#fff;}
+
   .aistatus{
     display:flex; align-items:center; gap:9px; width:100%; text-align:left;
     padding:9px 11px; border-radius:12px; border:1px dashed #B9CFD8; background:#F4FAFC;
@@ -303,7 +313,8 @@
   .pickbtn small{font-size:10.5px; font-weight:600; color:#7A96A3;}
   .pickbtn:active{background:#E4F1F6; border-color:#9FC9D6;}
 
-  .thumbs{display:flex; flex-wrap:wrap; gap:8px; margin-top:9px;}
+  .thumbs{display:flex; flex-wrap:wrap; gap:8px; margin-top:9px; align-items:flex-start;}
+  .thumbs.diagram .thumb .tw{height:96px;}
   .thumb{position:relative; width:104px; border-radius:11px; overflow:hidden; background:#fff; border:1px solid #DCE7ED;}
   .thumb .tw{position:relative; width:100%; height:70px; background:#E8EFF3;}
   .thumb img{width:100%; height:100%; object-fit:cover; display:block;}
@@ -532,7 +543,8 @@
       <label class="tgl wide"><input type="checkbox" id="ckPath2"><span>動線と区間距離を表示</span></label>
 
       <h3>データ</h3>
-      <button class="bigbtn" id="btnPhoto2"><span class="em">📷</span>写真からコース図を作成（AI）</button>
+      <button class="bigbtn" id="btnPhotoDiagram" data-pmode="diagram"><span class="em">📄</span>コース図の写真を撮ってアプリに取り込む</button>
+      <button class="bigbtn" id="btnPhotoLink" data-pmode="link"><span class="em">🏟️</span>外周から写真を撮ってコース図を作成</button>
       <button class="bigbtn" id="btnPreset"><span class="em">📋</span>小平尾町リンク 2026/11/28（サンプル）を読み込む</button>
       <button class="bigbtn" id="btnNew"><span class="em">🗒️</span>新しく作り直す（30×40m クリア）</button>
       <button class="bigbtn" id="btnJson"><span class="em">🔗</span>JSON 読み込み・保存（シルフィ連携）</button>
@@ -547,7 +559,8 @@
         選択中はバー先の○をドラッグすると回転、スライダーで角度・長さ・トンネルのカーブを調整。<br>
         下の「＋ハードル」などから追加できます。<br>
         <b>番号振り</b>：走る順に障害物をタップすると 1,2,3… と番号が付き、区間の直線距離と総距離を自動計算します（同じ障害物を2回タップすれば2度跳び）。番号札はドラッグで位置を動かせます。<br>
-        <b>写真から作成</b>：右上の「📷 写真」から、カメラで撮る／アルバムから選ぶ（複数枚OK）で写真を取り込み、AIが障害物の配置・向き・番号順を読み取ってコース図に起こします（ご自身のAI APIキーの設定が必要。Geminiが無料でおすすめ）。作成後は普通にドラッグで直せて、「元に戻す」で作成前に戻せます。<br>
+        <b>写真から作成</b>：右上の「📷 写真」、またはここの2つのボタンから、写真を取り込んでAIが障害物の配置・向き・番号順を読み取ってコース図に起こします（ご自身のAI APIキーの設定が必要。Geminiが無料でおすすめ）。<br>
+        「🏟️ リンクの写真」は外周から撮った写真用、「📄 紙・図面のスクショ」は紙に描いたコース図・図面のスクショ用です。作成後は普通にドラッグで直せて、「元に戻す」で作成前に戻せます。<br>
         <b>拡大</b>：2本指ピンチ、または右下の＋／−。
       </p>
       <p class="note" style="margin-top:14px">Funstyle コース図エディタ ・ v2（写真から作成）</p>
@@ -608,10 +621,14 @@
     <div class="grab"></div>
     <div class="sheetbody">
       <div class="pshead">
-        <b>📷 写真からコース図</b>
+        <b id="photoSheetTitle">📷 写真からコース図</b>
         <button class="x" id="photoClose" aria-label="閉じる">✕</button>
       </div>
-      <p class="note" style="margin:0 0 10px">
+      <div class="pmode" id="photoModeSeg" role="tablist" aria-label="入力タイプ">
+        <button type="button" class="pmbtn on" data-pmode="link" role="tab" aria-selected="true">🏟️ リンクの写真</button>
+        <button type="button" class="pmbtn" data-pmode="diagram" role="tab" aria-selected="false">📄 紙・図面のスクショ</button>
+      </div>
+      <p class="note" id="photoIntro" style="margin:0 0 10px">
         リンクの周りから撮った写真をAIが読み取って、障害物の配置・向きをコース図に起こします。
         できた図は指でドラッグして直せます。
       </p>
@@ -629,7 +646,7 @@
           <button type="button" id="btnRingFromPhoto">変更</button>
         </div>
         <p class="pnote" id="photoRingHint" style="margin:2px 0 0; font-size:10.5px; line-height:1.45; color:#8A6A2A;">写真のリンクと違うと大きくずれます（小平尾町は 20×38m）。</p>
-        <label class="tgl wide" style="margin:7px 0 0"><input type="checkbox" id="ckRingEst"><span>リンクサイズも写真から推定する</span></label>
+        <label class="tgl wide" style="margin:7px 0 0"><input type="checkbox" id="ckRingEst"><span id="ckRingEstLabel">リンクサイズも写真から推定する</span></label>
         <div class="prow" style="margin-top:9px">
           <span class="pk">AIモデル</span>
           <b id="photoModelName">gemini-3.8-flash</b>
@@ -640,10 +657,10 @@
       </div>
 
       <div id="photoForm" class="formpart">
-      <h3>写真を選ぶ</h3>
+      <h3 id="photoPickTitle">写真を選ぶ</h3>
       <div class="pickrow">
-        <button class="pickbtn" id="btnCam"><span class="em">📷</span>カメラで撮る</button>
-        <button class="pickbtn" id="btnAlbum"><span class="em">🖼️</span>アルバムから選ぶ<small>1枚でも複数枚でもOK</small></button>
+        <button class="pickbtn" id="btnCam"><span class="em">📷</span><span id="btnCamLabel">カメラで撮る</span><small id="btnCamSub">リンクの写真</small></button>
+        <button class="pickbtn" id="btnAlbum"><span class="em">🖼️</span><span id="btnAlbumLabel">アルバムから選ぶ</span><small id="btnAlbumSub">1枚でも複数枚でもOK</small></button>
       </div>
       <div class="thumbs" id="thumbs"></div>
       <p class="exifsum" id="exifSummary"></p>
@@ -651,7 +668,7 @@
       <input type="file" id="camInput" accept="image/*" capture="environment" class="hidden">
       <input type="file" id="albumInput" accept="image/*" multiple class="hidden">
 
-      <h3>撮影メモ（任意）</h3>
+      <h3 id="photoMemoTitle">撮影メモ（任意）</h3>
       <textarea id="photoMemo" placeholder="例：リンクの南西側から撮影。手前が入口側。番号札なし。" style="min-height:62px; font-family:inherit"></textarea>
 
       <div class="errbox hidden" id="photoErr">
@@ -660,7 +677,7 @@
         <div class="det hidden" id="photoErrDet"></div>
       </div>
 
-      <button class="go" id="btnAnalyze"><span>✨</span>この写真でコース図を作成</button>
+      <button class="go" id="btnAnalyze"><span>✨</span><span id="btnAnalyzeLabel">この写真でコース図を作成</span></button>
       </div>
 
       <div class="resultcard hidden" id="photoResult">
@@ -673,14 +690,14 @@
         <button class="againlink" id="btnPickAgain">別の写真で作り直す</button>
       </div>
 
-      <p class="note" style="margin-top:12px">
+      <p class="note" id="photoFootnote" style="margin-top:12px">
         AIの読み取りは推定です。写真が少ない・遠い・斜めからだと位置はずれるので、
         作成後にドラッグで調整してください。写真は選んだAI提供元にだけ送られます。
       </p>
     </div>
     <div class="loading hidden" id="photoLoading">
       <div class="spin"></div>
-      <b>写真を解析しています…</b>
+      <b id="photoLoadingTitle">写真を解析しています…</b>
       <span id="photoLoadingSub">AIに問い合わせ中</span>
     </div>
   </div>
@@ -2381,6 +2398,12 @@ function photoExifStats(){
 function renderExifSummary(){
   var el = $('exifSummary'), hintEl = $('exifHint');
   if(!el) return;
+  if(photoModeIsDiagram()){
+    /* 図面モードでは撮影位置・方位は使わない */
+    el.innerHTML = '';
+    if(hintEl) hintEl.classList.add('hidden');
+    return;
+  }
   var s = photoExifStats();
   if(hintEl) hintEl.classList.toggle('hidden', !s.total);
   if(!s.total){ el.innerHTML = ''; return; }
@@ -2519,7 +2542,7 @@ function addPhotoFiles(fileList){
     photoItems.sort(function(a, b){ return (a.seq || 0) - (b.seq || 0); });
     renderThumbs();
     hidePhotoError();
-    if(accepted && !failed) toast('写真を' + accepted + '枚追加しました');
+    if(accepted && !failed) toast(photoModeUI().noun + 'を' + accepted + '枚追加しました');
     else if(failed && !accepted) showPhotoError('写真を読み込めませんでした', 'HEICなど他形式の場合は「スクリーンショット」かJPEGで試してください。');
   });
 }
@@ -2553,7 +2576,8 @@ function renderThumbs(){
     tw.appendChild(del);
     d.appendChild(tw);
 
-    /* Exifの結果（📍GPS・🧭方位） */
+    /* Exifの結果（📍GPS・🧭方位）と向き指定は図面モードでは出さない */
+    if(!photoModeIsDiagram()){
     var ex = item.exif || {};
     var hasGps = (ex.latitude != null && ex.longitude != null);
     var b = trueBearing(ex.dir, ex.dirRef);
@@ -2595,6 +2619,7 @@ function renderThumbs(){
       renderThumbs();
     });
     d.appendChild(sel);
+    }
 
     box.appendChild(d);
   });
@@ -2626,8 +2651,88 @@ function aiFail(title, body, detail){
   return e;
 }
 
+/* =======================================================
+   入力タイプ：リンクの写真 / 紙・図面のスクショ
+   ======================================================= */
+var photoMode = 'link';
+var PHOTO_MODE_UI = {
+  link: {
+    sheetTitle: '📷 写真からコース図',
+    intro: 'リンクの周りから撮った写真をAIが読み取って、障害物の配置・向きをコース図に起こします。できた図は指でドラッグして直せます。',
+    pickTitle: '写真を選ぶ',
+    camLabel: 'カメラで撮る', camSub: 'リンクの写真',
+    albumLabel: 'アルバムから選ぶ', albumSub: '1枚でも複数枚でもOK',
+    memoTitle: '撮影メモ（任意）',
+    memoPlaceholder: '例：リンクの南西側から撮影。手前が入口側。番号札なし。',
+    ringHint: '写真のリンクと違うと大きくずれます（小平尾町は 20×38m）。',
+    ringEstLabel: 'リンクサイズも写真から推定する',
+    analyze: 'この写真でコース図を作成',
+    footnote: 'AIの読み取りは推定です。写真が少ない・遠い・斜めからだと位置はずれるので、作成後にドラッグで調整してください。写真は選んだAI提供元にだけ送られます。',
+    loadingTitle: '写真を解析しています…',
+    again: '別の写真で作り直す',
+    resultShowing: '写真から作ったコースを表示中',
+    resultRedo: '写真から作り直すか、ずれていたら「元に戻す」で作成前のコースに戻せます。',
+    noun: '写真'
+  },
+  diagram: {
+    sheetTitle: '📄 図面からコース図',
+    intro: '紙に描いたコース図・印刷された図面・他アプリの図面スクショをAIが読み取って、1m単位の実寸のコース図に起こします。斜めから撮った紙の写真も、紙の四隅をまっすぐな長方形として読み取ります。',
+    pickTitle: '図面を選ぶ',
+    camLabel: '図面を撮る', camSub: '紙のコース図',
+    albumLabel: 'スクショ・画像を選ぶ', albumSub: '保存した図面でもOK',
+    memoTitle: '図面のメモ（任意）',
+    memoPlaceholder: '例：手書きの紙のコース図。1マス2m。1番から15番まで。',
+    ringHint: '図面のリンクと違うと大きくずれます（図面に 20×40m などの記載があれば合わせてください）。',
+    ringEstLabel: 'リンクサイズも図面の記載から推定する',
+    analyze: 'この図面からコース図を作成',
+    footnote: '図面の読み取りは推定です。方眼やスケールの読み違いで全体がずれることがあるので、作成後にドラッグで調整してください。図面は選んだAI提供元にだけ送られます。',
+    loadingTitle: '図面を読み取っています…',
+    again: '別の図面で作り直す',
+    resultShowing: '図面から作ったコースを表示中',
+    resultRedo: '図面から作り直すか、ずれていたら「元に戻す」で作成前のコースに戻せます。',
+    noun: '図面'
+  }
+};
+function photoModeIsDiagram(){ return photoMode === 'diagram'; }
+function photoModeUI(){ return PHOTO_MODE_UI[photoModeIsDiagram() ? 'diagram' : 'link']; }
+
+function setPhotoMode(m, opts){
+  photoMode = (m === 'diagram') ? 'diagram' : 'link';
+  var ui = photoModeUI();
+  document.querySelectorAll('#photoModeSeg .pmbtn').forEach(function(b){
+    var on = b.getAttribute('data-pmode') === photoMode;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  if($('photoSheetTitle')) $('photoSheetTitle').textContent = ui.sheetTitle;
+  if($('photoIntro')) $('photoIntro').textContent = ui.intro;
+  if($('photoPickTitle')) $('photoPickTitle').textContent = ui.pickTitle;
+  if($('btnCamLabel')) $('btnCamLabel').textContent = ui.camLabel;
+  if($('btnCamSub')) $('btnCamSub').textContent = ui.camSub;
+  if($('btnAlbumLabel')) $('btnAlbumLabel').textContent = ui.albumLabel;
+  if($('btnAlbumSub')) $('btnAlbumSub').textContent = ui.albumSub;
+  if($('photoMemoTitle')) $('photoMemoTitle').textContent = ui.memoTitle;
+  if($('photoMemo')) $('photoMemo').setAttribute('placeholder', ui.memoPlaceholder);
+  if($('photoRingHint')) $('photoRingHint').textContent = ui.ringHint;
+  if($('ckRingEstLabel')) $('ckRingEstLabel').textContent = ui.ringEstLabel;
+  if($('btnAnalyzeLabel')) $('btnAnalyzeLabel').textContent = ui.analyze;
+  if($('photoFootnote')) $('photoFootnote').textContent = ui.footnote;
+  if($('photoLoadingTitle')) $('photoLoadingTitle').textContent = ui.loadingTitle;
+  if($('btnPickAgain')) $('btnPickAgain').textContent = ui.again;
+  /* カメラの撮影位置・向きは図面モードでは使わない */
+  if($('exifHint')) $('exifHint').classList.add('hidden');
+  if($('exifSummary')) $('exifSummary').innerHTML = '';
+  if(!(opts && opts.keepResult) && $('photoResult') && !$('photoResult').classList.contains('hidden')){
+    $('photoResultTitle').textContent = ui.resultShowing;
+    $('photoResultBody').textContent = lastAppliedSummary + '\n' + ui.resultRedo;
+  }
+  if($('thumbs')) $('thumbs').classList.toggle('diagram', photoModeIsDiagram());
+  renderThumbs();
+  hidePhotoError();
+}
+
 /* ---- プロンプト ---- */
-function buildPrompt(imgCount){
+function buildLinkPrompt(imgCount){
   var w = S.ring.w, h = S.ring.h;
   var memoEl = $('photoMemo');
   var memo = memoEl ? String(memoEl.value || '').trim() : '';
@@ -2711,6 +2816,104 @@ function buildPrompt(imgCount){
   }
   return L.join('\n');
 }
+
+/* ---- 図面（紙のコース図・図面スクショ）用のプロンプト ---- */
+function buildDiagramPrompt(imgCount){
+  var w = S.ring.w, h = S.ring.h;
+  var memoEl = $('photoMemo');
+  var memo = memoEl ? String(memoEl.value || '').trim() : '';
+  var estRing = !!($('ckRingEst') && $('ckRingEst').checked);
+  var L = [
+    'あなたは犬のアジリティ競技のコース図を作る専門家です。',
+    '添付は「上空から見たアジリティリンクの平面図」です（' + imgCount + '枚、送った順に1枚目から）。',
+    '紙に手書きしたコース図の写真、印刷された図面、他アプリの図面スクリーンショットのいずれかで、実際のリンクを外側から撮った風景写真ではありません。',
+    '図面に描かれている障害物・番号・動線をそのまま読み取り、上空から見た1m単位の実寸配置としてJSONで返してください。',
+    'この結果は将来ARで現実のリンクに重ねて置くため、座標・向き・コース順の正確さを最優先します。',
+    '',
+    '【いちばん大事なこと】',
+    'いきなり座標を書かず、必ず Step1 → Step2 → Step3 の順に考え、その内容をJSONの先頭フィールド "analysis" に書いてから "obstacles" を書く。',
+    '最も多いミスは「障害物の数え漏らし」「番号の読み飛ばし」「方眼1マスと実寸の取り違え」。Step1の枠と方眼の確認、Step2の全数カウント、Step3の検算を省略しない。',
+    '図面に書かれていない障害物を想像で足さない（数え漏らしより「無いものを足さない」を優先する）。',
+    '',
+    '【Step1: 図面の外枠・方眼・向きの読み取り】',
+    '- 図面の外枠（リンクの4辺）を特定する。枠線が薄い・途切れている場合は、方眼の外周や障害物の配置から4辺を推定する。',
+    '- 紙を斜めから撮った写真は、紙の4隅を長方形に補正した「真上から見た平面」として読む。台形の歪み・紙の傾き・レンズの歪みをそのまま座標にしない。',
+    '- 方眼があれば「1マス＝何m」を読み取る（例：1マス1m、1マス2m）。マスの数×1マスの実寸がリンク寸法と合うか確かめる。食い違うときはリンク寸法の記載を優先する。',
+    '- リンク寸法の記載（20×40m、30×40m など）、S（スタート）・F／G（ゴール）の表記、方位記号（Nの矢印）、スケールバー、凡例・障害物の略号があればすべて読み取る。',
+    '- 図面の向きを決める：S が手前・下側に描かれていれば y=0 側を手前とする。方位記号があれば N が +y（奥）になるように座標系をそろえる。決めた向きを analysis に書く。',
+    '- 複数枚あるときは、1枚目を全体図とし、他の写真は同じ図面の拡大・別の角度として統合する（同じ障害物を二重に数えない）。',
+    '',
+    '【Step2: 障害物の全数カウントと番号・動線の読み取り（最重要）】',
+    '- 図面を端から端まで見て、種類別に描かれている数を数える：hurdle（ハードル・二重・スプレッド）、wall（ウォール）、aframe（Aフレーム）、dogwalk（ドッグウォーク）、seesaw（シーソー）、tire（タイヤ）、tunnel（トンネル）、slalom（スラローム）、longjump（ロングジャンプ）。',
+    '- 図面に書かれた番号（1, 2, 3…）を読み取り、番号順に sequence へ id を並べる。番号は障害物のすぐそばに小さく書かれていることが多いので、見落とさない。',
+    '- 同じ障害物に番号が2つ以上あるとき（例：3 と 12 が同じバーを指す）は、その回数分同じ id を sequence に入れる。',
+    '- 番号が読み取れないときは矢印・動線の順に従う。どちらも無ければ sequence は空配列。',
+    '- スタート・ゴールも動線の始点・終点として読み、sequence の最初と最後が合うか確かめる。',
+    '- counts の合計と obstacles の個数は必ず一致させる。合わないときは図面を見直して数え直す。',
+    '',
+    '【Step3: 1m単位の実寸座標・向きの決定と検算】',
+    '- リンク左下を原点(0,0)とし、1m単位の座標で x（右方向）・y（奥方向）を決める。0<=x<=' + w + '、0<=y<=' + h + ' に必ず収める。',
+    '- angle は東（x軸プラス）を0°とし、上から見て反時計回り（deg）。図面の線の向きをそのまま写す。',
+    '- ハードル：バーは長さ1.2m、angle はバーの向き（図面のバー線の向き）。ウイングの線は無視してよい。',
+    '- スラローム：12本・間隔0.6m・全長6.6m。angle はポールが並ぶ列の向き（長さ方向）。x,y は12本の中央。',
+    '- Aフレーム3.7m、ドッグウォーク11.2m（登り3.7m＋平坦3.8m＋下り3.7m）、シーソー3.66m、トンネル直径0.6m。図面の線の長さが標準寸法と合っているか確かめ、違うときは標準寸法に合わせる。',
+    '- トンネルは入り s と出口 e の座標、bend は s→e の弦の左側への膨らみ（-3〜3m、まっすぐ0）。図面のトンネルの曲がりをそのまま再現する。',
+    '- 方眼に沿って描かれた図面は、障害物の中心と方眼の交点で座標を決め、0.5m単位に丸めてよい。',
+    '- 障害物の縁どうしは1.5m以上離す（図面で明らかに交差している組合せは例外）。',
+    '- 最後に次の点を検算し、その結果を analysis.checks に書く：counts合計＝obstacles数、スラローム12本=6.6m、ハードル1.2m、ドッグウォーク11.2mがリンク内に収まるか、すべての座標が 0<=x<=w・0<=y<=h か、angle が図面の線と合うか。',
+    '',
+    '【JKC/FCI標準の実寸（配置の目安）】',
+    'ハードル：バー1.2m・ウイング込み約2.5〜3m／Aフレーム：長さ3.7m／ドッグウォーク：長さ11.2m／シーソー：長さ3.66m／スラローム：12本・間隔0.6m・全長6.6m／トンネル：直径0.6m',
+    '',
+    '【このリンク】',
+    estRing ? '- リンクサイズは図面の記載・方眼のマス数・縦横比から推定し、ring に実測値（目安 ' + w + '×' + h + 'm）を書く。\n- 推定した寸法に合わせて x,y を割り付ける。'
+            : '- 幅 ' + w + 'm × 奥行 ' + h + 'm（図面の縦横比が違って見えても、この寸法のリンクに当てはめて座標を書き、ring もこの値のまま書く）。',
+    '',
+    '【出力ルール】',
+    '- 返答はJSONオブジェクト1つだけ。前置き・説明・Markdownのコードフェンス（```）は禁止。',
+    '- 数値はメートル単位の数値（例 3.6）。"3.6"のような文字列にしない。',
+    '- analysis は日本語の短い文でよい（長くしすぎない）。',
+    '- 障害物が1つも判別できなければ obstacles を空配列にし、note に理由を書く。',
+    '- 読み取れなかった番号・かすれて読めない障害物があれば note に短く書く（例："右側の2つの番号が読み取れません"）。',
+    '',
+    '【スキーマ（この順番で。analysis を先頭に）】',
+    '{"analysis":{"frame":"リンクの4辺をどう決めたか","grid":"方眼1マス=??m・リンク寸法の記載","orientation":"S/Fの位置と座標系の向き","numbers":"図面で読めた番号と順番",' +
+      '"counts":{"hurdle":0,"wall":0,"aframe":0,"dogwalk":0,"seesaw":0,"tire":0,"tunnel":0,"slalom":0,"longjump":0},' +
+      '"checks":"counts合計=obstacles数、スラローム12本=6.6m、座標がリンク内か、角度の検算結果"},' +
+      '"title":"図面から作成","ring":{"w":' + w + ',"h":' + h + '},' +
+      '"obstacles":[{"id":"o1","type":"hurdle","x":3.6,"y":7.4,"angle":14,"length":1.2},' +
+      '{"id":"o2","type":"tunnel","s":{"x":6,"y":21.5},"e":{"x":8,"y":26},"bend":0.3,"width":0.6}],' +
+      '"sequence":["o1","o2"],"note":""}',
+    '',
+    '【type（この9種類だけ）】',
+    'hurdle=ハードル（バー1.2m）, wall=ウォール, aframe=Aフレーム, dogwalk=ドッグウォーク, seesaw=シーソー, tire=タイヤ, slalom=スラローム, longjump=ロングジャンプ, tunnel=トンネル',
+    '- 二重ハードル（スプレッド）も hurdle、ウォールは wall として扱う。',
+    '- tunnel は中心ではなく入口 s と出口 e の座標で表す。bend は s→e の弦の左側への膨らみ（-3〜3m、まっすぐなら0）。',
+    '- slalom は x,y（中央）、angle（ポールが並ぶ向き）、count=12、spacing=0.6。',
+    '- すべての障害物に id（o1,o2,…）を振る。name は任意（"左南ハードル"など短く）。',
+    '',
+    '【コース順】',
+    '- 図面の番号・矢印・動線から読んだ順に sequence へ id を並べる。番号が無ければ空配列。',
+    '- 障害物の raw に number を入れる必要はない（sequence で表す）。',
+    '',
+    '【図面】' + imgCount + '枚',
+    '【メモ】' + (memo || 'なし')
+  ];
+  return L.join('\n');
+}
+
+function buildPrompt(imgCount){
+  return photoModeIsDiagram() ? buildDiagramPrompt(imgCount) : buildLinkPrompt(imgCount);
+}
+
+/* テスト・デバッグ用に公開 */
+window.COURSE_PHOTO = {
+  mode: function(){ return photoMode; },
+  setMode: setPhotoMode,
+  buildPrompt: buildPrompt,
+  buildLinkPrompt: buildLinkPrompt,
+  buildDiagramPrompt: buildDiagramPrompt
+};
 
 /* ---- API呼び出し ---- */
 function dataUrlBase64(dataUrl){
@@ -3056,8 +3259,11 @@ function buildCourseFromAI(obj){
     seq = numbered.map(function(x){ return x.id; });
   }
 
-  var title = (typeof obj.title === 'string' && obj.title.trim()) ? obj.title.trim().slice(0, 40)
-            : ('写真から作成 ' + (new Date().getMonth()+1) + '/' + new Date().getDate());
+  var title = (typeof obj.title === 'string' && obj.title.trim()) ? obj.title.trim().slice(0, 40) : '';
+  if(!title || /^(写真|図面)から作成$/.test(title)){
+    /* 図面モードは「図面から作成 M/D」、写真モードは「写真から作成 M/D」 */
+    title = (photoModeIsDiagram() ? '図面から作成 ' : '写真から作成 ') + (new Date().getMonth()+1) + '/' + new Date().getDate();
+  }
   return { title: title, ring: { w:w, h:h }, obstacles: out, sequence: seq,
            note: (typeof obj.note === 'string' ? obj.note.trim().slice(0, 300) : '') };
 }
@@ -3074,7 +3280,7 @@ function snapshotCourse(){
 
 function applyAiCourse(course){
   var had = S.obstacles.length;
-  if(had && !confirm('今のコース（' + had + '個）を、写真から作ったコース（' + course.obstacles.length + '個）で置き換えます。\n（「元に戻す」で戻せます）')) return false;
+  if(had && !confirm('今のコース（' + had + '個）を、' + photoModeUI().noun + 'から作ったコース（' + course.obstacles.length + '個）で置き換えます。\n（「元に戻す」で戻せます）')) return false;
   prevCourseState = snapshotCourse();
   S = normalize(course);
   S.selectedId = null;
@@ -3113,7 +3319,9 @@ function analyzePhotos(){
   hidePhotoError();
   $('photoResult').classList.add('hidden');
   if(!photoItems.length){
-    showPhotoError('写真がまだ選ばれていません', '「カメラで撮る」か「アルバムから選ぶ」で写真を追加してください。');
+    var ui0 = photoModeUI();
+    showPhotoError(ui0.noun + 'がまだ選ばれていません',
+      '「' + ui0.camLabel + '」か「' + ui0.albumLabel + '」で' + ui0.noun + 'を追加してください。');
     return;
   }
   var key = aiActiveKey();
@@ -3124,7 +3332,7 @@ function analyzePhotos(){
   }
   photoItems.sort(function(a, b){ return (a.seq || 0) - (b.seq || 0); });
   var meta = AI_PROVIDERS[aiCfg.provider];
-  setPhotoLoading(true, meta.label + '（' + aiActiveModel() + '）に写真' + photoItems.length + '枚を送信中…');
+  setPhotoLoading(true, meta.label + '（' + aiActiveModel() + '）に' + photoModeUI().noun + photoItems.length + '枚を送信中…');
   var prompt = buildPrompt(photoItems.length);
   callProvider(key, aiActiveModel(), prompt, photoItems).then(function(text){
     $('photoLoadingSub').textContent = '返ってきたコース配置を読み取っています…';
@@ -3174,12 +3382,16 @@ function setPhotoDone(on){
   if(f) f.classList.toggle('done-hide', !!on);
 }
 
-function openPhotoSheet(){
+function openPhotoSheet(mode){
+  /* mode を渡すと "link" / "diagram" で入力タイプを切り替えて開く（メニューの2つの入口用） */
+  if(mode === 'link' || mode === 'diagram') setPhotoMode(mode, { keepResult: true });
+  else setPhotoMode(photoMode, { keepResult: true });
   renderThumbs();
   hidePhotoError();
+  var ui = photoModeUI();
   if(prevCourseState && lastAppliedSummary){
-    $('photoResultTitle').textContent = '写真から作ったコースを表示中';
-    $('photoResultBody').textContent = lastAppliedSummary + '\n写真から作り直すか、ずれていたら「元に戻す」で作成前のコースに戻せます。';
+    $('photoResultTitle').textContent = ui.resultShowing;
+    $('photoResultBody').textContent = lastAppliedSummary + '\n' + ui.resultRedo;
     $('photoResult').classList.remove('hidden');
     setPhotoDone(true);
   } else {
@@ -3397,8 +3609,12 @@ function bind(){
 
   /* 写真から作成 */
   var photoSheet = $('photoSheet');
-  $('btnPhoto').addEventListener('click', openPhotoSheet);
-  $('btnPhoto2').addEventListener('click', function(){ menu.classList.add('hidden'); setTimeout(openPhotoSheet, 120); });
+  $('btnPhoto').addEventListener('click', function(){ openPhotoSheet(); });
+  $('btnPhotoDiagram').addEventListener('click', function(){ menu.classList.add('hidden'); setTimeout(function(){ openPhotoSheet('diagram'); }, 120); });
+  $('btnPhotoLink').addEventListener('click', function(){ menu.classList.add('hidden'); setTimeout(function(){ openPhotoSheet('link'); }, 120); });
+  document.querySelectorAll('#photoModeSeg .pmbtn').forEach(function(b){
+    b.addEventListener('click', function(){ setPhotoMode(b.getAttribute('data-pmode')); });
+  });
   $('photoClose').addEventListener('click', closePhotoSheet);
   photoSheet.addEventListener('click', function(e){ if(e.target === photoSheet) closePhotoSheet(); });
   $('aiStatus').addEventListener('click', openAiSheet);

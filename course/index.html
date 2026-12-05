@@ -379,6 +379,38 @@
   }
   .loading b{font-size:14.5px; color:#0F3E4C;}
   .loading span{font-size:12px; color:#6B8394; line-height:1.5;}
+
+  /* ---------- AI解析ログ（写真シート下部・解析中は上にスピナー） ---------- */
+  .ailog{
+    position:relative; z-index:6; flex:none; display:flex; flex-direction:column;
+    min-height:0; max-height:44vh; background:#0E2C36; border-top:1px solid #08202A; color:#D6E9F0;
+  }
+  .ailog.hidden{display:none;}
+  .ailog .alhead{display:flex; align-items:center; gap:6px; padding:7px 10px; background:#123B49; flex:none;}
+  .ailog .alhead b{flex:1; min-width:0; font-size:11.5px; color:#E8F6FA; letter-spacing:.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .ailog .albadge{flex:none; font-size:9.5px; font-weight:800; padding:2px 7px; border-radius:999px; background:#245262; color:#CFEAF2; white-space:nowrap;}
+  .ailog.running .albadge{background:#0E7C86; color:#fff;}
+  .ailog.done .albadge{background:#177A50; color:#fff;}
+  .ailog.failed .albadge{background:#A33B2E; color:#fff;}
+  .ailog .albtn{flex:none; height:26px; padding:0 8px; border-radius:8px; background:#1B4655; border:1px solid #2B5D6E; color:#CFEAF2; font-size:10.5px; font-weight:700;}
+  .ailog .albtn:active{background:#25596B;}
+  .ailog .albody{flex:1 1 auto; min-height:26px; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:6px 10px calc(env(safe-area-inset-bottom,0px) + 8px); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; line-height:1.55;}
+  .ailog.collapsed .albody{display:none;}
+  .ailog .alrow{display:flex; gap:6px; padding:1px 0;}
+  .ailog .alt{flex:none; color:#77A9BA; font-variant-numeric:tabular-nums;}
+  .ailog .alm{flex:1; min-width:0; white-space:pre-wrap; word-break:break-word; color:#CFE3EA;}
+  .ailog .alrow.step .alm{color:#EAF8FC; font-weight:700;}
+  .ailog .alrow.ok .alm{color:#8FE3B8;}
+  .ailog .alrow.warn .alm{color:#F8D98C;}
+  .ailog .alrow.err .alm{color:#FFB1A3;}
+  .ailog .alrow.ai .alm{color:#B8DDF5;}
+  .ailog .alempty{color:#7FA3B2; font-size:10px;}
+
+  /* 解析中：スピナーはシート上部、その下（下部）にライブログを出す */
+  .sheet.logrun{height:88vh;}
+  .sheet.logrun .sheetbody{display:none;}
+  .sheet.logrun .ailog{margin-top:auto; min-height:48vh; max-height:54vh;}
+  .sheet.logrun .loading{inset:0 0 auto 0; height:42vh; padding:14px 20px 16px; justify-content:flex-end;}
   .spin{width:38px; height:38px; border-radius:50%; border:3.5px solid #D7E7ED; border-top-color:#136E82; animation:sp .9s linear infinite;}
   @keyframes sp{to{transform:rotate(360deg)}}
 
@@ -696,6 +728,15 @@
         AIの読み取りは推定です。写真が少ない・遠い・斜めからだと位置はずれるので、
         作成後にドラッグで調整してください。写真は選んだAI提供元にだけ送られます。
       </p>
+    </div>
+    <div class="ailog hidden" id="aiLog" aria-live="polite">
+      <div class="alhead">
+        <b>🧪 AI解析ログ</b>
+        <span class="albadge" id="aiLogBadge">待機</span>
+        <button type="button" class="albtn" id="btnLogCopy">コピー</button>
+        <button type="button" class="albtn" id="btnLogToggle" aria-expanded="true" aria-controls="aiLogBody">折りたたむ</button>
+      </div>
+      <div class="albody" id="aiLogBody" role="log" aria-label="AI解析の進行ログ"></div>
     </div>
     <div class="loading hidden" id="photoLoading">
       <div class="spin"></div>
@@ -3037,6 +3078,8 @@ function callProvider(key, model, prompt, images){
       generationConfig: { temperature: 0.1, responseMimeType: 'application/json', maxOutputTokens: 8192 }
     });
     var postGemini = function(m, triedAgain){
+      aiLogAdd('Geminiへ送信: ' + m + '（写真' + images.length + '枚' +
+        (triedAgain ? '・自動再試行' : '') + '）… 応答待ち（最大180秒）', 'step');
       var gurl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent';
       return fetchJson(gurl, {
         method:'POST',
@@ -3045,10 +3088,13 @@ function callProvider(key, model, prompt, images){
       }).catch(function(err){
         /* 503（混雑）は一時的なことが多いので、1.5秒おいて1回だけ自動でやり直す */
         if(!triedAgain && err && (err.status === 503 || err.status === 502)){
+          aiLogAdd('HTTP ' + err.status + '（混雑）→ 1.5秒おいて自動で1回やり直します', 'warn');
           return new Promise(function(res){ setTimeout(res, 1500); }).then(function(){
             return postGemini(m, true);
           });
         }
+        aiLogAdd('Geminiへの問い合わせ失敗: ' + ((err && err.friendlyTitle) || 'エラー') +
+          (err && err.status ? '（HTTP ' + err.status + '）' : ''), 'err');
         throw err;
       });
     };
@@ -3072,6 +3118,7 @@ function callProvider(key, model, prompt, images){
         /no longer available|not (found|available) for model|unknown model|not supported for|does not exist/i.test(msg);
       var fallback = defaultGeminiModel();
       if(!retired || !fallback || fallback === model) throw err;
+      aiLogAdd('このモデル（' + model + '）は使えない（' + (err.status || 404) + '）→ 現行モデル ' + fallback + ' に切り替えて再送', 'warn');
       aiCfg.models.gemini = fallback;
       persistAiCfg();
       syncAiStatus();
@@ -3080,6 +3127,7 @@ function callProvider(key, model, prompt, images){
     });
   }
   if(p === 'openai'){
+    aiLogAdd('OpenAIへ送信: ' + model + '（写真' + images.length + '枚）… 応答待ち（最大180秒）', 'step');
     var content = [{ type:'text', text: prompt }];
     images.forEach(function(img){
       content.push({ type:'image_url', image_url: { url: img.dataUrl, detail:'high' } });
@@ -3104,6 +3152,7 @@ function callProvider(key, model, prompt, images){
     });
   }
   /* anthropic */
+  aiLogAdd('Anthropic Claudeへ送信: ' + model + '（写真' + images.length + '枚）… 応答待ち（最大180秒）', 'step');
   var acontent = images.map(function(img){
     return { type:'image', source: { type:'base64', media_type:'image/jpeg', data: dataUrlBase64(img.dataUrl) } };
   });
@@ -3380,51 +3429,284 @@ function undoAiCourse(){
 }
 
 /* ---- 解析の実行 ---- */
+/* =======================================================
+   AI解析ログ（工程・タイムスタンプ・AIのanalysis要約）
+   解析中はシート下部にライブ表示し、完了後は開閉・コピーできる
+   ======================================================= */
+var aiLogEntries = [];
+var aiLogT0 = 0;
+var aiLogState = 'idle';          /* idle / running / done / failed */
+var AI_LOG_MAX = 150;
+
+function aiLogTime(ms){
+  var d = new Date(ms || Date.now());
+  function z(n){ return (n < 10 ? '0' : '') + n; }
+  return z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds());
+}
+function aiLogParts(){
+  return { box:$('aiLog'), body:$('aiLogBody'), badge:$('aiLogBadge'),
+           toggle:$('btnLogToggle'), copy:$('btnLogCopy') };
+}
+function aiLogRender(){
+  var e = aiLogParts();
+  if(!e.box || !e.body) return;
+  e.body.innerHTML = '';
+  if(!aiLogEntries.length){
+    var empty = document.createElement('div');
+    empty.className = 'alempty'; empty.textContent = 'まだログはありません。';
+    e.body.appendChild(empty);
+  }
+  aiLogEntries.forEach(function(it){
+    var row = document.createElement('div');
+    row.className = 'alrow ' + (it.kind || 'info');
+    var t = document.createElement('span'); t.className = 'alt'; t.textContent = it.time;
+    var m = document.createElement('span'); m.className = 'alm'; m.textContent = it.msg;
+    row.appendChild(t); row.appendChild(m); e.body.appendChild(row);
+  });
+  if(e.badge){
+    e.badge.textContent = aiLogState === 'running' ? '解析中'
+      : aiLogState === 'done' ? '完了'
+      : aiLogState === 'failed' ? '失敗' : '記録';
+  }
+  e.box.classList.toggle('running', aiLogState === 'running');
+  e.box.classList.toggle('done', aiLogState === 'done');
+  e.box.classList.toggle('failed', aiLogState === 'failed');
+}
+function aiLogScrollEnd(){
+  var e = aiLogParts();
+  if(!e.box || !e.body) return;
+  if(e.box.classList.contains('collapsed')) return;
+  try { e.body.scrollTop = e.body.scrollHeight; } catch(err){}
+}
+function aiLogAdd(msg, kind){
+  var now = Date.now();
+  aiLogEntries.push({ t:now, time:aiLogTime(now), msg:String(msg == null ? '' : msg), kind:kind || 'info' });
+  if(aiLogEntries.length > AI_LOG_MAX) aiLogEntries.splice(0, aiLogEntries.length - AI_LOG_MAX);
+  aiLogRender();
+  aiLogScrollEnd();
+}
+function aiLogStart(title){
+  aiLogEntries = [];
+  aiLogT0 = Date.now();
+  aiLogState = 'running';
+  var e = aiLogParts();
+  if(e.box){
+    e.box.classList.remove('hidden', 'collapsed', 'done', 'failed');
+    if(e.toggle){ e.toggle.textContent = '折りたたむ'; e.toggle.setAttribute('aria-expanded', 'true'); }
+  }
+  aiLogAdd('▶ ' + title, 'step');
+}
+function aiLogEnd(state){
+  aiLogState = state;
+  var secs = aiLogT0 ? ((Date.now() - aiLogT0) / 1000) : 0;
+  aiLogAdd((state === 'done' ? '■ 完了' : '■ 失敗') + '（' + secs.toFixed(1) + '秒）', state === 'done' ? 'ok' : 'err');
+  var e = aiLogParts();
+  if(state === 'done' && e.box){
+    /* 成功時はヘッダー1行に折りたたむ（「開く」でいつでも確認できる） */
+    e.box.classList.add('collapsed');
+    if(e.toggle){ e.toggle.textContent = '開く'; e.toggle.setAttribute('aria-expanded', 'false'); }
+  }
+}
+function aiLogToggle(){
+  var e = aiLogParts();
+  if(!e.box) return;
+  var collapsed = e.box.classList.toggle('collapsed');
+  if(e.toggle){
+    e.toggle.textContent = collapsed ? '開く' : '折りたたむ';
+    e.toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+  if(!collapsed) aiLogScrollEnd();
+}
+function aiLogText(){
+  var state = aiLogState === 'done' ? '（完了）' : aiLogState === 'failed' ? '（失敗）' : aiLogState === 'running' ? '（解析中）' : '';
+  return 'AI解析ログ' + state + '\n' +
+    aiLogEntries.map(function(it){ return it.time + '  ' + it.msg; }).join('\n');
+}
+function aiLogCopy(){
+  var text = aiLogText();
+  function ok(){ toast('解析ログをコピーしました'); }
+  function fallback(){
+    try{
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
+      document.body.appendChild(ta); ta.select();
+      var copied = document.execCommand('copy');
+      document.body.removeChild(ta);
+      toast(copied ? '解析ログをコピーしました' : 'コピーできませんでした。ログを長押しして選んでください');
+    } catch(err){ toast('コピーできませんでした。ログを長押しして選んでください'); }
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fallback);
+  else fallback();
+}
+
+/* テスト・デバッグ用 */
+window.COURSE_AILOG = {
+  entries: function(){ return aiLogEntries.slice(); },
+  state: function(){ return aiLogState; },
+  text: aiLogText,
+  toggle: aiLogToggle
+};
+
+/* AIが返した analysis をログ向けに短く要約する */
+function aiLogAnalysisValue(label, v){
+  if(v == null) return;
+  var s;
+  if(typeof v === 'string') s = v;
+  else if(typeof v === 'number' || typeof v === 'boolean') s = String(v);
+  else { try { s = JSON.stringify(v); } catch(e){ s = String(v); } }
+  s = String(s).replace(/\s+/g, ' ').trim();
+  if(!s) return;
+  if(s.length > 420) s = s.slice(0, 420) + '…';
+  aiLogAdd('  ' + label + ': ' + s, 'ai');
+}
+function logAiAnalysis(obj, obstacleCount){
+  var a = obj && obj.analysis;
+  if(!a || typeof a !== 'object'){
+    aiLogAdd('AIの解析メモ（analysis）は返ってきませんでした', 'warn');
+    return;
+  }
+  aiLogAdd('AIの読み取り内容（analysis）', 'ai');
+  if(photoModeIsDiagram()){
+    aiLogAnalysisValue('枠の取り方', a.frame);
+    aiLogAnalysisValue('方眼・寸法', a.grid);
+    aiLogAnalysisValue('向き（S/F）', a.orientation);
+    aiLogAnalysisValue('読めた番号', a.numbers);
+    aiLogAnalysisValue('番号札の位置', a.labels);
+  } else {
+    var le = a.link_edges;
+    if(le && typeof le === 'object'){
+      aiLogAnalysisValue('手前 y=0', le.front_y0);
+      aiLogAnalysisValue('奥 y=h', le.back_yh);
+      aiLogAnalysisValue('左 x=0', le.left_x0);
+      aiLogAnalysisValue('右 x=w', le.right_xw);
+    } else {
+      aiLogAnalysisValue('リンクの4辺', le);
+    }
+    if(Array.isArray(a.photos)){
+      a.photos.forEach(function(p, i){
+        if(!p) return;
+        if(typeof p === 'string'){ aiLogAnalysisValue('写真' + (i + 1) + 'の撮影方向', p); return; }
+        var bits = [];
+        if(p.from) bits.push(p.from + 'から');
+        if(p.covers) bits.push(p.covers);
+        aiLogAnalysisValue('写真' + (p.no || (i + 1)) + 'の撮影方向', bits.join(' / '));
+      });
+    }
+  }
+  var countTotal = null;
+  if(a.counts && typeof a.counts === 'object'){
+    countTotal = 0;
+    var parts = [];
+    Object.keys(a.counts).forEach(function(k){
+      var n = Number(a.counts[k]);
+      if(!isFinite(n)) return;
+      countTotal += n;
+      parts.push((TYPE_LABEL[k] || k) + ' ' + n);
+    });
+    aiLogAnalysisValue('種類別カウント（合計' + countTotal + '）', parts.join('・'));
+  } else {
+    aiLogAnalysisValue('種類別カウント', a.counts);
+  }
+  aiLogAnalysisValue('AIの検算', a.checks);
+  aiLogAnalysisValue('補足', a.notes);
+  if(countTotal != null && obstacleCount != null && countTotal !== obstacleCount){
+    aiLogAdd('⚠ AIのカウント合計 ' + countTotal + ' と、実際に返ってきた障害物 ' + obstacleCount + '件が一致しません', 'warn');
+  }
+}
+
 function setPhotoLoading(on, sub){
   var el = $('photoLoading');
+  var sheet = $('photoSheet') ? $('photoSheet').querySelector('.sheet') : null;
   if(on){
     $('photoLoadingSub').textContent = sub || 'AIに問い合わせ中';
     el.classList.remove('hidden');
     $('btnAnalyze').disabled = true;
+    if(sheet) sheet.classList.add('logrun');
   } else {
     el.classList.add('hidden');
     $('btnAnalyze').disabled = false;
+    if(sheet) sheet.classList.remove('logrun');
   }
 }
 
 function analyzePhotos(){
   hidePhotoError();
   $('photoResult').classList.add('hidden');
+  var ui = photoModeUI();
   if(!photoItems.length){
-    var ui0 = photoModeUI();
-    showPhotoError(ui0.noun + 'がまだ選ばれていません',
-      '「' + ui0.camLabel + '」か「' + ui0.albumLabel + '」で' + ui0.noun + 'を追加してください。');
+    aiLogStart(ui.noun + 'のAI解析を開始できませんでした');
+    aiLogAdd(ui.noun + 'がまだ選ばれていません', 'err');
+    aiLogEnd('failed');
+    showPhotoError(ui.noun + 'がまだ選ばれていません',
+      '「' + ui.camLabel + '」か「' + ui.albumLabel + '」で' + ui.noun + 'を追加してください。');
     return;
   }
   var key = aiActiveKey();
   if(!key){
+    aiLogStart(ui.noun + 'のAI解析を開始できませんでした');
+    aiLogAdd('APIキーが未設定です', 'err');
+    aiLogEnd('failed');
     openAiSheet();
     aiSheetError('APIキーが未設定です', '下の欄にキーを貼り付けて「保存する」を押すと、写真の解析ができます。まずは無料のGeminiがおすすめです。');
     return;
   }
   photoItems.sort(function(a, b){ return (a.seq || 0) - (b.seq || 0); });
   var meta = AI_PROVIDERS[aiCfg.provider];
-  setPhotoLoading(true, meta.label + '（' + aiActiveModel() + '）に' + photoModeUI().noun + photoItems.length + '枚を送信中…');
+  var model = aiActiveModel();
   var prompt = buildPrompt(photoItems.length);
-  callProvider(key, aiActiveModel(), prompt, photoItems).then(function(text){
+
+  /* ---- ここから工程ログ ---- */
+  aiLogStart((photoModeIsDiagram() ? '紙・図面のスクショ' : 'リンクの写真') + 'モードでAI解析を開始（' + photoItems.length + '枚）');
+  var totalKB = 0;
+  photoItems.forEach(function(it, i){
+    var kb = Math.round(dataUrlBase64(it.dataUrl).length * 0.75 / 1024);
+    totalKB += kb;
+    aiLogAdd('写真' + (i + 1) + ': ' + (it.name || '画像') + ' ' + it.w + '×' + it.h + 'px・約' + kb + 'KB（長辺1400pxに縮小・JPEG 0.86）', 'info');
+  });
+  aiLogAdd('送信する画像: ' + photoItems.length + '枚・合計 約' + totalKB + 'KB', 'info');
+  var ex = photoExifStats();
+  if(photoModeIsDiagram()){
+    aiLogAdd('撮影位置・方位（Exif）: 図面モードのため使いません', 'info');
+  } else {
+    aiLogAdd('Exif（撮影位置・方位）: GPS ' + ex.gps + '枚・方位 ' + ex.dir + '枚' +
+      (ex.pending ? '（読み取り中 ' + ex.pending + '枚）' : ''),
+      (ex.gps || ex.dir) ? 'info' : 'warn');
+  }
+  aiLogAdd('AI用プロンプトを作成: ' + prompt.length + '文字（リンク ' + S.ring.w + '×' + S.ring.h + 'm・リンクサイズ推定 ' +
+    (($('ckRingEst') && $('ckRingEst').checked) ? 'ON' : 'OFF') + '）', 'info');
+  aiLogAdd('使用するAI: ' + meta.label + ' / ' + model, 'step');
+
+  setPhotoLoading(true, meta.label + '（' + model + '）に' + ui.noun + photoItems.length + '枚を送信中…');
+  var t0 = Date.now();
+  callProvider(key, model, prompt, photoItems).then(function(text){
+    var secs = (Date.now() - t0) / 1000;
+    aiLogAdd('AIから応答を受信（' + secs.toFixed(1) + '秒・' + String(text || '').length + '文字）', 'ok');
     $('photoLoadingSub').textContent = '返ってきたコース配置を読み取っています…';
+    aiLogAdd('返ってきたJSONを読み取り中…', 'step');
     var obj = parseCourseJson(text);
+    var rawCount = (obj && Array.isArray(obj.obstacles)) ? obj.obstacles.length : 0;
+    aiLogAdd('JSONを読み取れました（obstacles ' + rawCount + '件）', 'info');
+    logAiAnalysis(obj, rawCount);
     var course = buildCourseFromAI(obj);
     setPhotoLoading(false);
-    if(!applyAiCourse(course)) return;
+    if(!applyAiCourse(course)){
+      aiLogAdd('適用をキャンセルしました（今のコースをそのまま残しています）', 'warn');
+      aiLogEnd('done');
+      return;
+    }
     var st = stats();
     lastAppliedSummary = 'リンク ' + course.ring.w + '×' + course.ring.h + 'm ・ 障害物 ' + course.obstacles.length +
       '個 ・ 番号 ' + st.numbers + '個 ・ 総距離 ' + st.total.toFixed(1) + 'm。';
     if(course.note) lastAppliedSummary += '\n※ ' + course.note;
+    aiLogAdd('コース図に配置: リンク ' + course.ring.w + '×' + course.ring.h + 'm・障害物 ' + course.obstacles.length +
+      '個・番号 ' + st.numbers + '個・総距離 ' + st.total.toFixed(1) + 'm', 'ok');
+    if(course.note) aiLogAdd('AIの注意メモ: ' + course.note, 'warn');
     $('photoResultTitle').textContent = 'コース図に ' + course.obstacles.length + '個の障害物を配置しました';
     $('photoResultBody').textContent = lastAppliedSummary + '\nずれている所は図面でドラッグして直せます。';
     $('photoResult').classList.remove('hidden');
     setPhotoDone(true);
+    aiLogEnd('done');
     try {
       var bodyEl = $('photoSheet').querySelector('.sheetbody');
       if(bodyEl) bodyEl.scrollTop = 0;
@@ -3434,6 +3716,8 @@ function analyzePhotos(){
     setPhotoLoading(false);
     var body = err.friendlyBody || 'もう一度お試しください。';
     var title = err.friendlyTitle || '解析に失敗しました';
+    aiLogAdd('エラー: ' + title + (err.status ? '（HTTP ' + err.status + '）' : ''), 'err');
+    if(err.detail) aiLogAdd('詳細: ' + String(err.detail).slice(0, 300), 'err');
     if(/APIキー/.test(title)) body += '\nAI設定を開いて、キーを貼り直してください（コピー漏れ・前後の空白・別サービスのキーでないか）。';
     else if(err.status === 404){
       body += (aiCfg.provider === 'gemini')
@@ -3448,6 +3732,7 @@ function analyzePhotos(){
         : body + '\nWi-Fiかモバイル通信を確認してください。ブラウザから直接呼べない提供元（CORS）の場合は、Geminiでお試しください。';
     }
     showPhotoError(title, body, err.detail || '');
+    aiLogEnd('failed');
     var box = $('photoErr');
     if(box && box.scrollIntoView) box.scrollIntoView({ block:'center', behavior:'smooth' });
   });
@@ -3481,7 +3766,7 @@ function openPhotoSheet(mode){
   $('photoSheet').classList.remove('hidden');
 }
 function closePhotoSheet(){
-  if($('photoLoading') && !$('photoLoading').classList.contains('hidden')){
+  if(aiLogState === 'running' || ($('photoLoading') && !$('photoLoading').classList.contains('hidden'))){
     toast('解析中です。少しお待ちください…');
     return;
   }
@@ -3694,6 +3979,8 @@ function bind(){
   });
   $('photoClose').addEventListener('click', closePhotoSheet);
   photoSheet.addEventListener('click', function(e){ if(e.target === photoSheet) closePhotoSheet(); });
+  if($('btnLogToggle')) $('btnLogToggle').addEventListener('click', aiLogToggle);
+  if($('btnLogCopy')) $('btnLogCopy').addEventListener('click', aiLogCopy);
   $('aiStatus').addEventListener('click', openAiSheet);
   $('btnCam').addEventListener('click', function(){ $('camInput').click(); });
   $('btnAlbum').addEventListener('click', function(){ $('albumInput').click(); });

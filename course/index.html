@@ -7,6 +7,15 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0B4B5C">
 <title>コース図エディタ｜Funstyle</title>
+<!-- 3D表示・AR(.usdz)書き出し用のThree.js（CDN。読み込めなくても2D機能はそのまま動きます） -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
 <style>
   :root{
     --ink:#0F172A; --muted:#64748B; --line:#E2E8F0; --bg:#EEF2F6;
@@ -429,6 +438,57 @@
   .security .lk{font-size:14px; line-height:1.2;}
   #aiSheet{z-index:95;}
 
+  /* ---------- 3D表示 ---------- */
+  .overlay.d3overlay{z-index:110; align-items:stretch; justify-content:center; padding:0; background:#0B2733;}
+  .d3wrap{width:100%; max-width:1100px; height:100%; display:flex; flex-direction:column; background:#0E2C38; color:#EAF4F8;}
+  .d3head{flex:none; display:flex; align-items:center; gap:8px; padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px; background:#0B3A4A;}
+  .d3head b{font-size:16px; letter-spacing:.02em; white-space:nowrap;}
+  .d3head span{flex:1; min-width:0; font-size:12px; opacity:.82; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .d3x{width:36px; height:36px; border-radius:10px; background:rgba(255,255,255,.14); color:#fff; font-size:15px; display:flex; align-items:center; justify-content:center; flex:none;}
+  .d3stage{flex:1 1 auto; position:relative; min-height:0; background:#E7EFF4; overflow:hidden;}
+  #d3canvas{display:block; width:100%; height:100%; touch-action:none; -webkit-user-select:none; user-select:none;}
+  .d3cams{position:absolute; left:8px; right:8px; top:8px; display:flex; gap:6px; flex-wrap:wrap; pointer-events:none;}
+  .d3cams button{pointer-events:auto; height:36px; padding:0 11px; border-radius:999px; background:rgba(255,255,255,.94); color:#12414F; font-size:12.5px; font-weight:700; box-shadow:0 1px 6px rgba(15,23,42,.18); border:1px solid rgba(15,23,42,.08);}
+  .d3cams button.on{background:#136E82; color:#fff; border-color:#136E82;}
+  .d3cams button:active{background:#DCEDF3;}
+  .d3cams button.on:active{background:#136E82;}
+  .d3hint{position:absolute; left:50%; transform:translateX(-50%); bottom:8px; max-width:92%; background:rgba(11,40,52,.78); color:#E8F4F8; font-size:11px; padding:5px 12px; border-radius:999px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none;}
+  .d3loading{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:rgba(231,239,244,.94); color:#12414F; font-size:14px;}
+  .d3loading b{font-size:14px;}
+  .d3err{position:absolute; left:12px; right:12px; top:56px; background:#FDF1EF; border:1px solid #F3C9C2; border-radius:14px; padding:12px 14px; color:#8E2A20; box-shadow:0 8px 24px rgba(8,32,40,.18);}
+  .d3err b{display:block; font-size:14px; margin-bottom:3px;}
+  .d3err span{display:block; font-size:12.5px; line-height:1.5;}
+  .d3err p{margin:6px 0 0; font-size:11.5px; color:#9C5148; line-height:1.5;}
+  .d3foot{flex:none; display:flex; gap:8px; padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px); background:#0B3A4A;}
+  .d3foot .btn{width:auto; flex:1; min-width:0; height:44px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.22); color:#fff; font-size:13.5px; font-weight:700;}
+  .d3foot .btn.argoBtn{background:#F2C230; border-color:#F2C230; color:#1B3A45; font-weight:800;}
+  .d3foot .btn .em{margin-right:4px;}
+
+  /* ---------- AR（USDZ）sheet ---------- */
+  .ar-summary{margin:0 0 10px; font-size:12.5px; color:#2F5665; background:#EEF6F9; border:1px solid #CFE2E9; border-radius:10px; padding:8px 10px; line-height:1.5;}
+  .ar-loading{display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 8px; color:#12414F;}
+  .ar-loading b{font-size:13.5px;}
+  .ar-loading span{font-size:11.5px; color:#6B8394;}
+  .argo{display:flex; align-items:center; gap:10px; width:100%; min-height:58px; padding:8px 14px; border-radius:16px; background:linear-gradient(150deg,#0F6277,#2E8CA8); color:#fff; text-decoration:none; box-shadow:0 4px 14px rgba(11,75,92,.28); font-size:16px; font-weight:800;}
+  .argo img{width:46px; height:46px; border-radius:10px; object-fit:cover; background:#fff; flex:none;}
+  .argo span{flex:1; min-width:0;}
+  .argo:active{filter:brightness(.94);}
+  .argo.disabled{opacity:.5; pointer-events:none;}
+  a.btn{display:flex; align-items:center; justify-content:center; gap:4px; text-decoration:none;}
+  .btn.disabled{opacity:.45; pointer-events:none;}
+  .ar-info{margin:9px 0 0; font-size:11.5px; color:#2F6B52; line-height:1.5;}
+  .ar-status{margin:5px 0 0; font-size:11.5px; color:#5D7B8A; line-height:1.5;}
+  .ar-err{margin-top:10px; border-radius:12px; background:#FDF1EF; border:1px solid #F3C9C2; padding:9px 11px; font-size:12.5px; color:#8E2A20; line-height:1.5;}
+  .ar-err b{display:block; font-size:13px; margin-bottom:2px;}
+  .ar-guide{margin-top:12px; background:#F7FAFC; border:1px solid #E1EAF0; border-radius:12px; padding:9px 11px; font-size:11.5px; color:#4B6473; line-height:1.6;}
+  .ar-guide b{font-size:12px; color:#173F4C;}
+  .ar-guide p{margin:4px 0 0;}
+
+  /* ---------- 下絵画像 ---------- */
+  .urow{display:flex; align-items:center; gap:8px; margin:10px 0 8px; font-size:12.5px; color:#37596A;}
+  .urow input[type=range]{flex:1; min-width:0; accent-color:var(--accent); height:28px;}
+  .urow span{width:40px; text-align:right; font-variant-numeric:tabular-nums; font-weight:700; color:#12414F;}
+
   /* ---------- 広い画面：スマホ幅のカラムに収める ---------- */
   @media (min-width: 860px){
     html{background:#DDE5EB;}
@@ -512,6 +572,7 @@
   <div class="modes">
     <button data-mode="edit" class="on">✏️ 編集</button>
     <button data-mode="number">🔢 番号振り</button>
+    <button id="btn3D" type="button" aria-label="3Dで表示"><span aria-hidden="true">🧊</span> 3D表示</button>
   </div>
 
   <div class="pane" id="paneEdit">
@@ -582,6 +643,10 @@
       <button class="bigbtn" id="btnPreset"><span class="em">📋</span>小平尾町リンク 2026/11/28（サンプル）を読み込む</button>
       <button class="bigbtn" id="btnNew"><span class="em">🗒️</span>新しく作り直す（30×40m クリア）</button>
       <button class="bigbtn" id="btnJson"><span class="em">🔗</span>JSON 読み込み・保存（シルフィ連携）</button>
+      <button class="bigbtn" id="btn3D2"><span class="em">🧊</span>3D表示で見る（指で回して確認）</button>
+      <button class="bigbtn" id="btnArMenu"><span class="em">📱</span>AR用（.usdz）に書き出してARで開く</button>
+      <button class="bigbtn" id="btnSvg"><span class="em">🧩</span>SVGコース図を読み込む（このアプリ・他アプリのSVG）</button>
+      <button class="bigbtn" id="btnUnderlay"><span class="em">🖼</span>下絵画像を敷く（図面スクショをなぞる）</button>
       <button class="bigbtn" id="btnPng2"><span class="em">🖼️</span>PNG画像で保存・共有</button>
       <a class="bigbtn" href="../" style="text-decoration:none"><span class="em">🏠</span>トップへ（ツール一覧）</a>
       <p class="note">このアプリのデータは自動でこの端末に保存されます（localStorage）。
@@ -597,7 +662,7 @@
         「🏟️ リンクの写真」は外周から撮った写真用、「📄 紙・図面のスクショ」は紙に描いたコース図・図面のスクショ用です。作成後は普通にドラッグで直せて、「元に戻す」で作成前に戻せます。<br>
         <b>拡大</b>：2本指ピンチ、または右下の＋／−。
       </p>
-      <p class="note" style="margin-top:14px">Funstyle コース図エディタ ・ v2（写真から作成）</p>
+      <p class="note" style="margin-top:14px">Funstyle コース図エディタ ・ v8（3D表示・AR出力・SVG/下絵取り込み）</p>
     </div>
   </div>
 </div>
@@ -795,6 +860,96 @@
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- ===== 3D表示 ===== -->
+<div class="overlay hidden d3overlay" id="view3d" role="dialog" aria-modal="true" aria-label="3D表示">
+  <div class="d3wrap">
+    <div class="d3head">
+      <b>🧊 3D表示</b>
+      <span id="d3Sub">30×40m ・ 障害物 0個</span>
+      <button id="d3Close" class="d3x" aria-label="閉じる">✕</button>
+    </div>
+    <div class="d3stage" id="d3Stage">
+      <canvas id="d3canvas" aria-label="3Dコースビュー"></canvas>
+      <div class="d3cams" id="d3Cams" role="group" aria-label="カメラ視点">
+        <button type="button" data-cam="top">俯瞰</button>
+        <button type="button" data-cam="iso" class="on">斜め</button>
+        <button type="button" data-cam="dog">犬目線</button>
+        <button type="button" data-cam="handler">ハンドラー</button>
+        <button type="button" data-cam="reset" id="d3Reset" aria-label="カメラをリセット">⟲</button>
+      </div>
+      <div class="d3hint">1本指＝回転 ・ 2本指＝ズーム/移動 ・ ホイール＝拡大</div>
+      <div class="d3loading" id="d3Loading"><span class="spin"></span><b>3D表示を準備中…</b></div>
+      <div class="d3err hidden" id="d3Err">
+        <b id="d3ErrTitle">3D表示を開けませんでした</b>
+        <span id="d3ErrBody"></span>
+        <p id="d3ErrHint"></p>
+      </div>
+    </div>
+    <div class="d3foot">
+      <button type="button" class="btn argoBtn" id="d3Ar"><span class="em">📱</span>ARで開く（iPhone/iPad）</button>
+      <button type="button" class="btn" id="d3Close2">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== AR（USDZ）sheet ===== -->
+<div class="overlay hidden" id="arSheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheetbody">
+      <div class="pshead">
+        <b>📱 ARで開く（実物大 .usdz）</b>
+        <button class="x" id="arClose" aria-label="閉じる">✕</button>
+      </div>
+      <p class="ar-summary" id="arSummary"></p>
+      <div class="ar-loading hidden" id="arLoading"><span class="spin"></span><b>AR用の .usdz を作成中…</b><span>障害物を実寸の3Dで書き出しています</span></div>
+      <a id="arOpenLink" class="argo disabled" rel="ar" download="course.usdz" aria-disabled="true">
+        <img id="arOpenImg" alt="ARで開く" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ffffff'/%3E%3Ctext x='32' y='44' font-size='30' text-anchor='middle'%3E%F0%9F%93%B1%3C/text%3E%3C/svg%3E">
+        <span id="arOpenLabel">USDZを作成中…</span>
+      </a>
+      <div class="btnrow" style="margin-top:8px">
+        <a id="arSaveLink" class="btn disabled" download="course.usdz">💾 .usdz を保存</a>
+        <button class="btn" id="arShare" disabled>共有</button>
+      </div>
+      <p class="ar-info" id="arFileInfo"></p>
+      <p class="ar-status" id="arStatus"></p>
+      <div class="ar-err hidden" id="arErr"><b id="arErrTitle"></b><span id="arErrBody"></span></div>
+      <div class="ar-guide">
+        <b>使い方</b>
+        <p><b>iPhone / iPad：</b>Safariでこのページを開き、上の「ARで開く（iPhone/iPad）」をタップ → カメラが起動 → 床に置きます。Safari以外（Chrome等）は「.usdz を保存」→ ファイルアプリから開いてください。</p>
+        <p><b>Android：</b>ARCore対応端末の対応ビューア（Scene Viewer等）で .usdz を開けます。</p>
+        <p>1単位＝1mの実物大です。オレンジのL字＋柱がリングの左上（x=0, y=奥行）の基準角、青い線がリング枠線です。</p>
+      </div>
+      <div class="btnrow" style="margin-top:12px"><button class="btn" id="arClose2">閉じる</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 下絵画像 sheet ===== -->
+<div class="overlay hidden" id="underlaySheet">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheetbody">
+      <div class="pshead">
+        <b>🖼 下絵画像（図面をなぞる）</b>
+        <button class="x" id="underlayClose" aria-label="閉じる">✕</button>
+      </div>
+      <p class="note" style="margin:0 0 10px">紙に描いたコース図・他アプリの図面スクショを、リンクの大きさに合わせて薄く敷けます。上から障害物を置いて位置を合わせてください（下絵はPNG保存・3Dには入りません）。</p>
+      <div class="btnrow">
+        <button class="btn primary" id="btnUnderlayPick">🖼 画像を選ぶ</button>
+        <button class="btn" id="btnUnderlayRemove">下絵を消す</button>
+      </div>
+      <div class="urow"><label for="underlayOpacity">濃さ</label><input type="range" id="underlayOpacity" min="0.1" max="0.9" step="0.05"><span id="underlayOpacityVal">0.55</span></div>
+      <p class="note" id="underlayState">下絵はまだありません。</p>
+      <input type="file" id="underlayInput" accept="image/*" class="hidden">
+      <p class="note">ヒント：下絵の縦横比に合わせて、ヘッダーの「リンク 30×40」からリンクサイズを変えると位置を合わせやすくなります。</p>
+      <div class="btnrow" style="margin-top:12px"><button class="btn" id="underlayClose2">閉じる</button></div>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="svgInput" accept=".svg,image/svg+xml" class="hidden">
 
 <script src="preset.js"></script>
 <script>
@@ -1368,6 +1523,7 @@ function buildContent(pxPerM, isExport){
   var out = '';
   out += '<g font-family="'+FONT+'">';
   out += frameSvg();
+  out += underlaySvg();
   S.obstacles.forEach(function(o){ out += obstacleSvg(o, hitPad); });
   out += pathSvg();
   out += cardsSvg();
@@ -1806,7 +1962,7 @@ function updatePinch(){
 /* =======================================================
    モード・UI
    ======================================================= */
-var modeBtns = document.querySelectorAll('.modes button');
+var modeBtns = document.querySelectorAll('.modes button[data-mode]');
 function setMode(mode){
   S.mode = mode;
   modeBtns.forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-mode') === mode); });
@@ -1888,6 +2044,7 @@ function exportSvgString(pxPerM){
     '<text x="' + f(-PAD*0.55) + '" y="' + f(h + PAD + 0.72) + '" font-size="0.42" fill="#94A3B8">Funstyle コース図 ・ 1m方眼 ・ ' + S.ring.w + 'm × ' + S.ring.h + 'm</text>';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.round(vw*pxPerM) + '" height="' + Math.round(vh*pxPerM) +
     '" viewBox="' + f(-PAD) + ' ' + f(-PAD-top) + ' ' + f(vw) + ' ' + f(vh) + '">' +
+    '<metadata id="funstyle-course-json">' + esc(JSON.stringify(exportObject())) + '</metadata>' +
     '<rect x="' + f(-PAD) + '" y="' + f(-PAD-top) + '" width="' + f(vw) + '" height="' + f(vh) + '" fill="#fff"/>' +
     content + '<g font-family="'+FONT+'">' + extra + '</g></svg>';
 }
@@ -3774,6 +3931,1425 @@ function closePhotoSheet(){
 }
 
 /* =======================================================
+   下絵画像（図面スクショを背景に敷いてなぞる）
+   ======================================================= */
+var UNDERLAY_KEY = 'funstyle_course_underlay_v1';
+var UNDERLAY = { dataUrl:'', opacity:0.55 };
+
+function loadUnderlay(){
+  try {
+    var raw = localStorage.getItem(UNDERLAY_KEY);
+    if(raw){
+      var d = JSON.parse(raw);
+      if(d && typeof d.dataUrl === 'string' && d.dataUrl){
+        UNDERLAY.dataUrl = d.dataUrl;
+        UNDERLAY.opacity = clamp(num(d.opacity, 0.55), 0.1, 0.9);
+      }
+    }
+  } catch(e){ console.warn('下絵の読み込みに失敗', e); }
+}
+function persistUnderlay(){
+  try {
+    if(UNDERLAY.dataUrl) localStorage.setItem(UNDERLAY_KEY, JSON.stringify(UNDERLAY));
+    else localStorage.removeItem(UNDERLAY_KEY);
+  } catch(e){ toast('下絵が大きすぎてこの端末に保存できませんでした'); }
+}
+function underlaySvg(){
+  if(!UNDERLAY.dataUrl) return '';
+  return '<image id="underlayImg" data-underlay="1" href="' + esc(UNDERLAY.dataUrl) + '" x="0" y="0" width="' + f(S.ring.w) +
+    '" height="' + f(S.ring.h) + '" preserveAspectRatio="xMidYMid meet" opacity="' + f(UNDERLAY.opacity) + '" pointer-events="none"/>';
+}
+function syncUnderlayUI(){
+  var has = !!UNDERLAY.dataUrl;
+  var st = $('underlayState');
+  if(st) st.textContent = has ? ('下絵を表示中（濃さ ' + Math.round(UNDERLAY.opacity * 100) + '%）。リンクの大きさに合わせて敷いています。') : '下絵はまだありません。';
+  var rg = $('underlayOpacity');
+  if(rg && document.activeElement !== rg) rg.value = UNDERLAY.opacity;
+  var vv = $('underlayOpacityVal');
+  if(vv) vv.textContent = UNDERLAY.opacity.toFixed(2);
+  var rm = $('btnUnderlayRemove');
+  if(rm) rm.disabled = !has;
+}
+function applyUnderlayImageFile(file){
+  if(!file) return;
+  var fr = new FileReader();
+  fr.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      try {
+        var max = 1400;
+        var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        var k = Math.min(1, max / Math.max(w || 1, h || 1));
+        var cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+        var cv = document.createElement('canvas');
+        cv.width = cw; cv.height = ch;
+        var ctx = cv.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(img, 0, 0, cw, ch);
+        var url = cv.toDataURL('image/jpeg', 0.86);
+        if(url.length > 1700000) url = cv.toDataURL('image/jpeg', 0.68);
+        UNDERLAY.dataUrl = url;
+        persistUnderlay(); render(); syncUnderlayUI();
+        toast('下絵を敷きました。障害物を置いてなぞれます');
+      } catch(e){ toast('画像を読み込めませんでした'); }
+    };
+    img.onerror = function(){ toast('画像を読み込めませんでした'); };
+    img.src = fr.result;
+  };
+  fr.onerror = function(){ toast('画像を読み込めませんでした'); };
+  fr.readAsDataURL(file);
+}
+function openUnderlaySheet(){
+  syncUnderlayUI();
+  $('underlaySheet').classList.remove('hidden');
+}
+function bindUnderlaySheet(){
+  var sh = $('underlaySheet');
+  $('underlayClose').addEventListener('click', function(){ sh.classList.add('hidden'); });
+  $('underlayClose2').addEventListener('click', function(){ sh.classList.add('hidden'); });
+  sh.addEventListener('click', function(e){ if(e.target === sh) sh.classList.add('hidden'); });
+  $('btnUnderlayPick').addEventListener('click', function(){ $('underlayInput').click(); });
+  $('underlayInput').addEventListener('change', function(){
+    var f = this.files && this.files[0];
+    this.value = '';
+    if(f) applyUnderlayImageFile(f);
+  });
+  $('underlayOpacity').addEventListener('input', function(){
+    UNDERLAY.opacity = clamp(num(this.value, 0.55), 0.1, 0.9);
+    persistUnderlay(); syncUnderlayUI(); scheduleRender();
+  });
+  $('btnUnderlayRemove').addEventListener('click', function(){
+    if(!UNDERLAY.dataUrl){ toast('下絵はありません'); return; }
+    UNDERLAY.dataUrl = '';
+    persistUnderlay(); render(); syncUnderlayUI();
+    toast('下絵を消しました');
+  });
+}
+
+/* =======================================================
+   SVGコース図の読み込み（このアプリの書き出し・他アプリのSVG）
+   ======================================================= */
+function svgTagOf(el){ return el && el.nodeName ? String(el.nodeName).toLowerCase() : ''; }
+function hexColorOf(el, which){
+  var v = el.getAttribute(which);
+  if(!v && el.style && el.style[which]) v = el.style[which];
+  if(!v){
+    var p = el.parentNode;
+    while(p && p.nodeType === 1 && svgTagOf(p) !== 'svg'){
+      var pv = p.getAttribute(which);
+      if(pv){ v = pv; break; }
+      p = p.parentNode;
+    }
+  }
+  v = String(v || '').trim().toLowerCase();
+  if(v === 'none' || v === 'transparent') return '';
+  return v;
+}
+function parsePolygonPointsAttr(el){
+  var raw = String(el.getAttribute('points') || '').trim();
+  if(!raw) return [];
+  var nums = raw.split(/[\s,]+/).map(function(s){ return parseFloat(s); });
+  var out = [];
+  for(var i = 0; i + 1 < nums.length; i += 2){
+    if(isFinite(nums[i]) && isFinite(nums[i + 1])) out.push({ x:nums[i], y:nums[i + 1] });
+  }
+  return out;
+}
+
+/* トンネルの多角形（モデル座標 m）から s / e / bend / width を推定する */
+function tunnelFromPoints(pts){
+  var n = pts.length, i;
+  if(n < 3) return null;
+  var mx = 0, my = 0;
+  for(i = 0; i < n; i++){ mx += pts[i].x; my += pts[i].y; }
+  mx /= n; my /= n;
+  var sxx = 0, sxy = 0, syy = 0;
+  for(i = 0; i < n; i++){
+    var dx = pts[i].x - mx, dy = pts[i].y - my;
+    sxx += dx * dx; sxy += dx * dy; syy += dy * dy;
+  }
+  var ang = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  var ux = Math.cos(ang), uy = Math.sin(ang);
+  var nx = -uy, ny = ux;
+  var tmin = 1e9, tmax = -1e9;
+  for(i = 0; i < n; i++){
+    var dx2 = pts[i].x - mx, dy2 = pts[i].y - my;
+    var t = dx2 * ux + dy2 * uy;
+    if(t < tmin) tmin = t; if(t > tmax) tmax = t;
+  }
+  var len = tmax - tmin;
+  if(len < 0.3) return null;
+  var e1min = 1e9, e1max = -1e9, e2min = 1e9, e2max = -1e9, midSum = 0, midCnt = 0;
+  for(i = 0; i < n; i++){
+    var dx3 = pts[i].x - mx, dy3 = pts[i].y - my;
+    var t3 = dx3 * ux + dy3 * uy, p3 = dx3 * nx + dy3 * ny;
+    var u = (t3 - tmin) / len;
+    if(u < 0.08){ e1min = Math.min(e1min, p3); e1max = Math.max(e1max, p3); }
+    if(u > 0.92){ e2min = Math.min(e2min, p3); e2max = Math.max(e2max, p3); }
+    if(u > 0.4 && u < 0.6){ midSum += p3; midCnt++; }
+  }
+  var w1 = (e1max > e1min ? e1max - e1min : 0.6);
+  var w2 = (e2max > e2min ? e2max - e2min : 0.6);
+  var width = clamp(round(((w1 + w2) / 2), 2), 0.4, 1.0);
+  var endP = ((e1min + e1max) / 2 + (e2min + e2max) / 2) / 2;
+  var midP = midCnt ? midSum / midCnt : 0;
+  var bend = clamp(round(midP - endP, 2), -3, 3);
+  var sx = mx + ux * tmin, sy = my + uy * tmin;
+  var ex = mx + ux * tmax, ey = my + uy * tmax;
+  return { type:'tunnel', s:{ x:round(sx,2), y:round(sy,2) }, e:{ x:round(ex,2), y:round(ey,2) },
+           x:round((sx+ex)/2,2), y:round((sy+ey)/2,2), bend:bend, width:width };
+}
+
+/* 図形リスト（ローカル座標 m）から障害物の種類と寸法を推定する */
+function classifySvgShapes(shapes){
+  var i, out = { type:'hurdle' };
+  if(!shapes.length) return out;
+  var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+  var ellipses = 0, circles = [], rects = [], polys = [], bigPoly = null;
+  shapes.forEach(function(q){
+    minx = Math.min(minx, q.x); miny = Math.min(miny, q.y);
+    maxx = Math.max(maxx, q.x + q.w); maxy = Math.max(maxy, q.y + q.h);
+    if(q.tag === 'ellipse') ellipses++;
+    if(q.tag === 'circle') circles.push(q);
+    if(q.tag === 'rect') rects.push(q);
+    if(q.tag === 'polygon'){ polys.push(q); if(q.pts && q.pts.length >= 10 && q.pts.length > (bigPoly ? bigPoly.pts.length : 0)) bigPoly = q; }
+  });
+  var bw = maxx - minx, bh = maxy - miny;
+
+  /* トンネル（曲がったチューブの多角形） */
+  if(bigPoly && (bigPoly.fill === '#8fd3f4' || (bigPoly.pts.length >= 24 && bw >= 1.0 && bh >= 0.4))){
+    out.type = 'tunnel'; out.tunnelPoly = bigPoly; return out;
+  }
+  /* タイヤ */
+  if(ellipses > 0){ out.type = 'tire'; out.length = 1.5; return out; }
+  /* スラローム（小さな円がたくさん並ぶ） */
+  var small = circles.filter(function(c){ return c.w > 0.05 && c.w < 0.6; });
+  if(small.length >= 5){
+    small.sort(function(a, b){ return a.cx - b.cx; });
+    var ds = [];
+    for(i = 1; i < small.length; i++) ds.push(Math.hypot(small[i].cx - small[i-1].cx, small[i].cy - small[i-1].cy));
+    ds.sort(function(a, b){ return a - b; });
+    var sp = ds.length ? ds[Math.floor(ds.length / 2)] : 0.6;
+    out.type = 'slalom';
+    out.count = clamp(small.length, 2, 20);
+    out.spacing = clamp(round(sp, 2), 0.3, 0.9);
+    return out;
+  }
+  /* ロングジャンプ（板が数枚＋四隅の小さい点） */
+  var inkDots = circles.filter(function(c){ return c.w < 0.28 && (c.fill === '#1e293b' || c.fill === '#0f172a' || c.fill === '#000' || c.fill === '#000000' || c.fill === '#000000ff'); });
+  if(rects.length >= 3 && inkDots.length >= 3 && bw > 0.8){
+    out.type = 'longjump';
+    out.length = clamp(round(bw, 2), 1.0, 2.4);
+    out.width = clamp(round(bh, 2), 0.6, 1.6);
+    return out;
+  }
+  function isContact(c){ return c === '#fad4f4' || c === '#fdf2f2' || c === '#b83227' || c === '#e8590c' || c === '#ffb3a7'; }
+  var contact = shapes.some(function(q){ return isContact(q.fill) || isContact(q.stroke); });
+  var contactPoly = polys.some(function(q){ return isContact(q.fill) || isContact(q.stroke); });
+  /* Aフレーム（赤系の面が多角形で 2.5〜4.5m） */
+  if(contactPoly && bw >= 2.2 && bw <= 4.8){
+    out.type = 'aframe';
+    out.length = clamp(round(bw, 2), 2.5, 4.5);
+    out.width = clamp(round(bh, 2), 0.8, 1.2);
+    return out;
+  }
+  /* ドッグウォーク（細長い 6m 以上） */
+  if(contact && bw >= 5.5){
+    out.type = 'dogwalk';
+    out.length = clamp(round(bw, 2), 6, 13);
+    out.width = 0.3;
+    return out;
+  }
+  /* シーソー（3〜4.2m） */
+  if(contact && bw >= 2.2 && bh <= 2.6){
+    out.type = 'seesaw';
+    out.length = clamp(round(bw, 2), 3.0, 4.2);
+    out.width = 0.3;
+    return out;
+  }
+  /* ウォール / ハードル（黒フチの白い板） */
+  var darkStroke = shapes.some(function(q){ return q.stroke === '#1e293b' || q.stroke === '#0f172a' || q.stroke === '#333' || q.stroke === '#000' || q.stroke === '#000000'; });
+  if(darkStroke || rects.length){
+    var maxRectH = 0;
+    rects.concat(polys).forEach(function(q){ if(q.fill === '#ffffff' || q.fill === '#fff' || q.fill === 'white' || !q.fill) maxRectH = Math.max(maxRectH, q.h); });
+    if(maxRectH >= 0.42){ out.type = 'hurdle'; out.length = clamp(round(bw - 0.2, 2), 1.0, 1.5); return out; }
+    if(maxRectH > 0.12 && maxRectH < 0.42 && bw >= 1.0 && bw <= 1.9 && bh < 0.6){ out.type = 'wall'; out.length = clamp(round(bw - 0.26, 2), 1.15, 1.45); return out; }
+  }
+  /* 形だけからの推定 */
+  if(bw >= 5.5 && bh <= 0.8){ out.type = 'dogwalk'; out.length = clamp(round(bw, 2), 6, 13); out.width = 0.3; return out; }
+  if(bw >= 2.6 && bw <= 4.8 && bh >= 1.0 && bh <= 2.2){ out.type = 'aframe'; out.length = clamp(round(bw, 2), 2.5, 4.5); out.width = clamp(round(bh, 2), 0.8, 1.2); return out; }
+  if(bw >= 2.6 && bw <= 4.4 && bh < 1.0){ out.type = 'seesaw'; out.length = clamp(round(bw, 2), 3.0, 4.2); out.width = 0.3; return out; }
+  out.type = 'hurdle';
+  out.length = clamp(round(bw, 2), 1.0, 1.5);
+  return out;
+}
+
+function parseSvgToCourse(text){
+  var doc = new DOMParser().parseFromString(String(text || ''), 'image/svg+xml');
+  if(doc.querySelector('parsererror')) throw new Error('SVGの形式が読めませんでした');
+  var root = doc.documentElement;
+  if(!root || svgTagOf(root) !== 'svg') throw new Error('SVGファイルではありません');
+
+  /* 1) アプリが書き出したSVGに埋め込んだJSON（最も正確） */
+  var meta = doc.getElementById('funstyle-course-json');
+  if(meta && meta.textContent && meta.textContent.trim()){
+    try {
+      var obj = JSON.parse(meta.textContent);
+      if(obj && Array.isArray(obj.obstacles)){
+        obj.title = obj.title || 'SVGから作成';
+        return { course: obj, exact: true, kind: 'metadata' };
+      }
+    } catch(e){}
+  }
+
+  /* 2) 図形を測って推定（旧書き出し・他アプリのSVG） */
+  var host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1200px;height:1200px;overflow:hidden;opacity:0;pointer-events:none;';
+  var svg = document.importNode(root, true);
+  host.appendChild(svg);
+  document.body.appendChild(host);
+  try {
+    var rctm = svg.getScreenCTM();
+    if(!rctm) throw new Error('SVGの図形を読み取れませんでした');
+    var rinv = rctm.inverse();
+
+    function ctmOf(el){
+      var m = el.getScreenCTM();
+      if(!m) return null;
+      return rinv.multiply(m);
+    }
+    function boxOf(el){
+      var m = ctmOf(el);
+      if(!m) return null;
+      var bb;
+      try { bb = el.getBBox(); } catch(e){ return null; }
+      if(!bb || (!bb.width && !bb.height)) return null;
+      var pts = [[bb.x, bb.y], [bb.x + bb.width, bb.y], [bb.x + bb.width, bb.y + bb.height], [bb.x, bb.y + bb.height]];
+      var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+      for(var i = 0; i < 4; i++){
+        var q = new DOMPoint(pts[i][0], pts[i][1]).matrixTransform(m);
+        minx = Math.min(minx, q.x); miny = Math.min(miny, q.y);
+        maxx = Math.max(maxx, q.x); maxy = Math.max(maxy, q.y);
+      }
+      return { x:minx, y:miny, w:maxx - minx, h:maxy - miny, cx:(minx + maxx) / 2, cy:(miny + maxy) / 2,
+               rot: Math.atan2(m.b, m.a) * 180 / Math.PI };
+    }
+    function measureShape(el, local){
+      var tag = svgTagOf(el);
+      var fill = hexColorOf(el, 'fill'), stroke = hexColorOf(el, 'stroke');
+      var rec;
+      if(local){
+        var bb;
+        try { bb = el.getBBox(); } catch(e){ return null; }
+        if(!bb || (!bb.width && !bb.height)) return null;
+        rec = { tag:tag, x:bb.x, y:bb.y, w:bb.width, h:bb.height, cx:bb.x + bb.width / 2, cy:bb.y + bb.height / 2 };
+      } else {
+        var b = boxOf(el);
+        if(!b) return null;
+        rec = { tag:tag, x:b.x, y:b.y, w:b.w, h:b.h, cx:b.cx, cy:b.cy };
+      }
+      rec.fill = fill; rec.stroke = stroke;
+      if(tag === 'polygon' || tag === 'polyline') rec.pts = parsePolygonPointsAttr(el);
+      return rec;
+    }
+
+    var hasOid = svg.querySelector('[data-oid]');
+    if(hasOid){
+      /* --- このアプリが書き出したSVG（data-oid 付き） --- */
+      var ringRect = null;
+      var rectsAll = svg.querySelectorAll('rect');
+      for(var ri = 0; ri < rectsAll.length; ri++){
+        var rr = rectsAll[ri];
+        var rst = String(rr.getAttribute('stroke') || '').toLowerCase();
+        var rsw = parseFloat(rr.getAttribute('stroke-width') || '0');
+        if(rst === '#3b9ab2' && rsw > 0 && rsw <= 0.09){
+          var rb = boxOf(rr);
+          if(rb && rb.w > 5 && rb.h > 5 && (!ringRect || rb.w * rb.h > ringRect.w * ringRect.h)) ringRect = rb;
+        }
+      }
+      if(!ringRect) ringRect = { x:0, y:0, w:S.ring.w, h:S.ring.h };
+      var originX = ringRect.x, originY = ringRect.y, rw = Math.round(ringRect.w), rh = Math.round(ringRect.h);
+      function toModel(sx, sy){ return { x: sx - originX, y: originY + rh - sy }; }
+
+      var obstacles = [], labelOffsets = {};
+      var groups = svg.querySelectorAll('[data-oid]');
+      for(var gi = 0; gi < groups.length; gi++){
+        var g = groups[gi];
+        var gid = g.getAttribute('data-oid');
+        if(!gid) continue;
+        var innerGs = g.querySelectorAll('g[transform]');
+        var inner = innerGs.length ? innerGs[0] : null;
+        var scanRoot = inner || g;
+        /* トンネル？ */
+        var tp = null, els0 = scanRoot.querySelectorAll('polygon');
+        for(var pi = 0; pi < els0.length; pi++){
+          if(String(els0[pi].getAttribute('fill') || '').toLowerCase() === '#8fd3f4'){ tp = els0[pi]; break; }
+        }
+        if(tp){
+          var pts0 = parsePolygonPointsAttr(tp).map(function(p){ return toModel(p.x, p.y); });
+          var tun = pts0.length >= 3 ? tunnelFromPoints(pts0) : null;
+          if(tun){
+            tun.id = gid; tun.name = TYPE_LABEL.tunnel + ' ' + gid.replace(/^o/, '');
+            obstacles.push(normalizeObstacle(tun, obstacles.length));
+            continue;
+          }
+        }
+        var gm = inner ? ctmOf(inner) : ctmOf(g);
+        if(!gm) continue;
+        var tx = gm.e, ty = gm.f;
+        var rotDeg = Math.atan2(gm.b, gm.a) * 180 / Math.PI;
+        var angle = Math.round(-rotDeg * 10) / 10;
+        if(angle > 180) angle -= 360; if(angle <= -180) angle += 360;
+        var pos = toModel(tx, ty);
+        var shapes = [];
+        var kids = scanRoot.querySelectorAll('rect,circle,ellipse,polygon,polyline,line,path');
+        for(var ki = 0; ki < kids.length; ki++){
+          var ms = measureShape(kids[ki], true);
+          if(ms) shapes.push(ms);
+        }
+        var info = classifySvgShapes(shapes);
+        var ob = { id:gid, type:info.type, name:TYPE_LABEL[info.type] + ' ' + gid.replace(/^o/, ''), x:round(pos.x, 2), y:round(pos.y, 2), angle:angle };
+        if(info.type === 'slalom'){
+          ob.count = info.count; ob.spacing = info.spacing; ob.length = round((info.count - 1) * info.spacing, 2);
+        } else if(info.type === 'tunnel'){
+          ob.type = 'hurdle'; ob.length = 1.2;
+        } else if(info.type === 'tire'){
+          ob.length = 1.5;
+        } else {
+          if(info.length != null) ob.length = info.length;
+          if(info.width != null) ob.width = info.width;
+        }
+        obstacles.push(normalizeObstacle(ob, obstacles.length));
+      }
+
+      /* 番号札 → sequence */
+      var seqByNum = {};
+      var cards = svg.querySelectorAll('[data-card]');
+      for(var ci = 0; ci < cards.length; ci++){
+        var cid = cards[ci].getAttribute('data-card');
+        var txt = String(cards[ci].textContent || '').replace(/\s+/g, '');
+        txt.split(',').forEach(function(ns){
+          var n = parseInt(ns, 10);
+          if(isFinite(n) && n > 0) seqByNum[n] = cid;
+        });
+      }
+      var seq = [];
+      Object.keys(seqByNum).map(Number).sort(function(a, b){ return a - b; }).forEach(function(n){
+        var id = seqByNum[n];
+        var ok = false;
+        for(var oi = 0; oi < obstacles.length; oi++) if(obstacles[oi].id === id){ ok = true; break; }
+        if(ok) seq.push(id);
+      });
+      if(!obstacles.length) throw new Error('SVGにコースの障害物が見つかりませんでした');
+      return { course:{ title:'SVGから作成', ring:{ w:clamp(rw, 8, 60), h:clamp(rh, 8, 80) }, obstacles:obstacles, sequence:seq, labelOffsets:labelOffsets },
+               exact:false, kind:'shapes' };
+    }
+
+    /* --- 他アプリ由来など data-oid の無いSVG：図形をまとめて現在のリンクへ当てはめる --- */
+    var allEls = svg.querySelectorAll('rect,circle,ellipse,polygon,polyline,line,path');
+    var rawShapes = [];
+    var rootBox = boxOf(svg) || { x:0, y:0, w:1, h:1 };
+    var rootArea = Math.max(1, rootBox.w * rootBox.h);
+    for(var ai = 0; ai < allEls.length; ai++){
+      var el2 = allEls[ai];
+      if(el2.closest && el2.closest('defs,clipPath,mask,marker,symbol')) continue;
+      var fill2 = hexColorOf(el2, 'fill'), stroke2 = hexColorOf(el2, 'stroke');
+      if(!fill2 && !stroke2) continue;
+      var b2 = boxOf(el2);
+      if(!b2) continue;
+      if(b2.w * b2.h > rootArea * 0.55 && (fill2 === '#ffffff' || fill2 === '#fff' || fill2 === 'white')) continue;  /* 背景の白 */
+      if(b2.w > rootBox.w * 0.9 && b2.h > rootBox.h * 0.9 && !stroke2) continue;
+      var rec2 = measureShape(el2, false);
+      if(!rec2) continue;
+      if(b2.w < 0.5 && b2.h < 0.5) continue;   /* 小さすぎる点は無視（staff dots は longjump 判定に使うので min 緩め） */
+      rawShapes.push(rec2);
+    }
+    /* 小さい点（ロングジャンプの四隅）は別枠で確保 */
+    for(var ai2 = 0; ai2 < allEls.length; ai2++){
+      var el3 = allEls[ai2];
+      var fill3 = hexColorOf(el3, 'fill');
+      if(!fill3 || fill3 === '#ffffff' || fill3 === '#fff') continue;
+      var b3 = boxOf(el3);
+      if(!b3) continue;
+      if(b3.w < 0.5 && b3.h < 0.5 && (fill3 === '#1e293b' || fill3 === '#0f172a' || fill3 === '#000' || fill3 === '#000000')){
+        var rec3 = measureShape(el3, false);
+        if(rec3 && rec3.tag === 'circle') rawShapes.push(rec3);
+      }
+    }
+    if(!rawShapes.length) throw new Error('SVGにコースの図形が見つかりませんでした');
+
+    var mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
+    rawShapes.forEach(function(q){ mnx = Math.min(mnx, q.x); mny = Math.min(mny, q.y); mxx = Math.max(mxx, q.x + q.w); mxy = Math.max(mxy, q.y + q.h); });
+    var bw = Math.max(0.001, mxx - mnx), bh = Math.max(0.001, mxy - mny);
+    var ringW = clamp(Math.round(S.ring.w), 8, 60), ringH = clamp(Math.round(S.ring.h), 8, 80);
+    var sc = Math.min((ringW - 1.2) / bw, (ringH - 1.2) / bh);
+    var offX = (ringW - bw * sc) / 2, offY = (ringH - bh * sc) / 2;
+    function fitModel(q){
+      /* SVG座標 → モデル座標（y反転・0.6m マージンでリンク内へ） */
+      return { x: (q.x - mnx) * sc + offX, y: (mxy - (q.y + q.h)) * sc + offY, w: q.w * sc, h: q.h * sc };
+    }
+    var preObstacles = [], circleIdxUsed = {};
+    (function(){
+      /* 同じくらいの大きさの小さい円が5個以上並んでいたらスラロームとして先に拾う */
+      var groups = {};
+      rawShapes.forEach(function(q, i){
+        if(q.tag !== 'circle') return;
+        if(Math.abs(q.w - q.h) > Math.max(q.w, q.h) * 0.35) return;
+        var key = (q.fill || '') + '|' + Math.round((q.w / Math.max(bw, bh)) * 400);
+        if(!groups[key]) groups[key] = [];
+        groups[key].push({ q:q, i:i, r:q.w / 2 });
+      });
+      Object.keys(groups).forEach(function(k){
+        var arr = groups[k];
+        if(arr.length < 5) return;
+        var rs = arr.map(function(a){ return a.r; }).sort(function(a, b){ return a - b; });
+        var medR = rs[Math.floor(rs.length / 2)];
+        arr = arr.filter(function(a){ return Math.abs(a.r - medR) <= medR * 0.4; });
+        if(arr.length < 5) return;
+        var mx2 = 0, my2 = 0;
+        arr.forEach(function(a){ mx2 += a.q.cx; my2 += a.q.cy; });
+        mx2 /= arr.length; my2 /= arr.length;
+        var sxx2 = 0, sxy2 = 0, syy2 = 0;
+        arr.forEach(function(a){ var dx = a.q.cx - mx2, dy = a.q.cy - my2; sxx2 += dx * dx; sxy2 += dx * dy; syy2 += dy * dy; });
+        var ang2 = 0.5 * Math.atan2(2 * sxy2, sxx2 - syy2);
+        var ux2 = Math.cos(ang2), uy2 = Math.sin(ang2);
+        var maxPerp2 = 0, ts2 = [];
+        arr.forEach(function(a){
+          var dx = a.q.cx - mx2, dy = a.q.cy - my2;
+          ts2.push(dx * ux2 + dy * uy2);
+          maxPerp2 = Math.max(maxPerp2, Math.abs(-dx * uy2 + dy * ux2));
+        });
+        if(maxPerp2 > medR * 3) return;
+        ts2.sort(function(a, b){ return a - b; });
+        var gaps2 = [];
+        for(var j = 1; j < ts2.length; j++) gaps2.push(ts2[j] - ts2[j - 1]);
+        gaps2.sort(function(a, b){ return a - b; });
+        var sp2 = gaps2.length ? gaps2[Math.floor(gaps2.length / 2)] * sc : 0.6;
+        var cmx2 = (mx2 - mnx) * sc + offX, cmy2 = (mxy - my2) * sc + offY;
+        var mAng2 = Math.atan2(-uy2, ux2) * 180 / Math.PI;
+        if(mAng2 > 180) mAng2 -= 360;
+        if(mAng2 <= -180) mAng2 += 360;
+        var pid = 'o' + (preObstacles.length + 1);
+        preObstacles.push(normalizeObstacle({ id:pid, type:'slalom', name:'スラローム ' + (preObstacles.length + 1),
+          x:round(cmx2, 2), y:round(cmy2, 2), angle:Math.round(mAng2), count:clamp(arr.length, 2, 20),
+          spacing:clamp(round(sp2, 2), 0.3, 0.9), length:round((arr.length - 1) * sp2, 2) }, preObstacles.length));
+        arr.forEach(function(a){ circleIdxUsed[a.i] = 1; });
+      });
+    })();
+    var shapesM = rawShapes.filter(function(q, i){ return !circleIdxUsed[i]; }).map(function(q){
+      var m = fitModel(q);
+      var ptsM = null;
+      if(q.pts && q.pts.length){
+        ptsM = q.pts.map(function(p){ return { x:(p.x - mnx) * sc + offX, y:(mxy - p.y) * sc + offY }; });
+      }
+      var copy = { tag:q.tag, fill:q.fill, stroke:q.stroke, x:m.x, y:m.y, w:m.w, h:m.h, cx:m.x + m.w / 2, cy:m.y + m.h / 2, pts:q.pts, ptsM:ptsM };
+      return copy;
+    });
+
+    /* 近い図形をクラスタにまとめる */
+    var n = shapesM.length, parent = [];
+    for(var ci2 = 0; ci2 < n; ci2++) parent.push(ci2);
+    function find(a){ while(parent[a] !== a){ parent[a] = parent[parent[a]]; a = parent[a]; } return a; }
+    function union(a, b){ a = find(a); b = find(b); if(a !== b) parent[b] = a; }
+    for(var i1 = 0; i1 < n; i1++){
+      for(var i2 = i1 + 1; i2 < n; i2++){
+        var A = shapesM[i1], B = shapesM[i2];
+        var gap = 0.45;
+        if(A.x - gap <= B.x + B.w && B.x - gap <= A.x + A.w && A.y - gap <= B.y + B.h && B.y - gap <= A.y + A.h) union(i1, i2);
+      }
+    }
+    var clusters = {};
+    for(var i3 = 0; i3 < n; i3++){
+      var r3 = find(i3);
+      if(!clusters[r3]) clusters[r3] = [];
+      clusters[r3].push(shapesM[i3]);
+    }
+    var obstacles2 = preObstacles;
+    Object.keys(clusters).forEach(function(key, idx){
+      var cs = clusters[key];
+      var cx0 = 1e9, cy0 = 1e9, cx1 = -1e9, cy1 = -1e9;
+      cs.forEach(function(q){ cx0 = Math.min(cx0, q.x); cy0 = Math.min(cy0, q.y); cx1 = Math.max(cx1, q.x + q.w); cy1 = Math.max(cy1, q.y + q.h); });
+      var cw = cx1 - cx0, ch = cy1 - cy0, ccx = (cx0 + cx1) / 2, ccy = (cy0 + cy1) / 2;
+      var id2 = 'o' + (obstacles2.length + 1);
+      /* 曲がったトンネルの多角形があれば s/e/bend を作る */
+      var tpolyM = null;
+      cs.forEach(function(q){
+        if(q.tag === 'polygon' && q.ptsM && q.ptsM.length >= 10 && (!tpolyM || q.ptsM.length > tpolyM.length)) tpolyM = q.ptsM;
+      });
+      if(tpolyM && cw >= 1.0 && ch >= 0.4){
+        var tun2 = tunnelFromPoints(tpolyM);
+        if(tun2){
+          tun2.id = id2; tun2.name = TYPE_LABEL.tunnel + ' ' + (obstacles2.length + 1);
+          obstacles2.push(normalizeObstacle(tun2, obstacles2.length));
+          return;
+        }
+      }
+      var angle = (ch > cw * 1.15) ? 90 : 0;
+      /* ローカル座標（長手方向を x に）へ回して分類する */
+      var csLocal = cs.map(function(q){
+        if(angle === 90){
+          var lw = q.h, lh = q.w;
+          return { tag:q.tag, fill:q.fill, stroke:q.stroke, x:q.y - cy0, y:(cx1 - (q.x + q.w)), w:lw, h:lh,
+                   cx:q.cy - cy0, cy:(cx1 - q.cx), pts:null };
+        }
+        return { tag:q.tag, fill:q.fill, stroke:q.stroke, x:q.x - cx0, y:q.y - cy0, w:q.w, h:q.h,
+                 cx:q.cx - cx0, cy:q.cy - cy0, pts:null };
+      });
+      var info2 = classifySvgShapes(csLocal);
+      var ob2 = { id:id2, type:info2.type, name:TYPE_LABEL[info2.type] + ' ' + (obstacles2.length + 1), x:round(ccx, 2), y:round(ccy, 2), angle:angle };
+      if(info2.type === 'tunnel'){
+        ob2.type = 'hurdle'; ob2.length = clamp(round(cw, 2), 1.0, 1.5); ob2.angle = angle;
+      } else if(info2.type === 'slalom'){
+        ob2.count = info2.count; ob2.spacing = info2.spacing; ob2.length = round((info2.count - 1) * info2.spacing, 2);
+      } else if(info2.type === 'tire'){
+        ob2.length = 1.5;
+      } else {
+        if(info2.length != null) ob2.length = info2.length;
+        if(info2.width != null) ob2.width = info2.width;
+      }
+      obstacles2.push(normalizeObstacle(ob2, obstacles2.length));
+    });
+
+    /* 番号テキスト → 近くの障害物に割り当てて sequence に */
+    var texts = svg.querySelectorAll('text');
+    var numItems = [];
+    for(var ti = 0; ti < texts.length; ti++){
+      var tt = String(texts[ti].textContent || '').trim();
+      if(!/^\d{1,2}$/.test(tt)) continue;
+      var tb = boxOf(texts[ti]);
+      if(!tb) continue;
+      numItems.push({ n:parseInt(tt, 10), mx:((tb.cx - mnx) * sc + offX), my:(mxy - tb.cy) * sc + offY });
+    }
+    numItems.sort(function(a, b){ return a.n - b.n; });
+    var seq2 = [];
+    numItems.forEach(function(it){
+      var best = null, bd = 2.5;
+      obstacles2.forEach(function(o){ var d = Math.hypot(o.x - it.mx, o.y - it.my); if(d < bd){ bd = d; best = o; } });
+      if(best && seq2.indexOf(best.id) < 0) seq2.push(best.id);
+    });
+
+    if(!obstacles2.length) throw new Error('SVGにコースの図形が見つかりませんでした');
+    return { course:{ title:'SVGから作成', ring:{ w:ringW, h:ringH }, obstacles:obstacles2, sequence:seq2, labelOffsets:{} },
+             exact:false, kind:'fit' };
+  } finally {
+    if(host.parentNode) host.parentNode.removeChild(host);
+  }
+}
+
+function applySvgCourse(text, fname){
+  var res;
+  try { res = parseSvgToCourse(text); }
+  catch(e){ toast(e && e.message ? e.message : 'SVGを読み込めませんでした'); return false; }
+  var c = res.course;
+  if((S.obstacles.length || S.sequence.length) && !confirm('今のコースを、SVGから読み込んだコース（' + (c.obstacles || []).length + '個）で置き換えます。\n（この端末の自動保存も上書きされます）')) return false;
+  S = normalize(c);
+  if(!S.title || S.title === '新しいコース') S.title = 'SVGから作成';
+  view.cx = null; view.cy = null; view.zoom = 1;
+  save(); render(); syncRingUI();
+  toast('SVGから読み込みました（' + S.obstacles.length + '個' + (res.kind === 'fit' ? '・位置は推定' : '') + '）');
+  return true;
+}
+
+/* =======================================================
+   3D表示 & AR（USDZ）書き出し
+   ======================================================= */
+var _dynImport = new Function('u', 'return import(u);');
+var threeMod = null, threeLoading = null;
+
+function loadThree(){
+  if(threeMod) return Promise.resolve(threeMod);
+  if(threeLoading) return threeLoading;
+  threeLoading = Promise.resolve().then(function(){
+    return _dynImport('three').then(function(T){
+      return _dynImport('three/addons/exporters/USDZExporter.js').then(function(ex){
+        return { THREE: T, USDZExporter: ex.USDZExporter };
+      });
+    }).catch(function(){
+      /* 1つ目のCDNが落ちていたら別のCDNを試す */
+      return _dynImport('https://esm.sh/three@0.160.0').then(function(T){
+        return _dynImport('https://esm.sh/three@0.160.0/examples/jsm/exporters/USDZExporter.js').then(function(ex){
+          return { THREE: T, USDZExporter: ex.USDZExporter };
+        });
+      });
+    });
+  }).then(function(mod){
+    if(!mod.THREE || !mod.USDZExporter) throw new Error('3Dライブラリを読み込めませんでした');
+    mod.geos = null; mod.mats = {};
+    threeMod = mod;
+    return mod;
+  }).catch(function(){
+    threeLoading = null;
+    throw new Error('3Dライブラリを読み込めませんでした（通信環境をご確認ください）');
+  });
+  return threeLoading;
+}
+
+function T3(){ return threeMod.THREE; }
+
+function geoLib(){
+  var T = T3(), g = threeMod.geos;
+  if(g) return g;
+  g = {
+    box: new T.BoxGeometry(1, 1, 1),
+    cyl: new T.CylinderGeometry(0.5, 0.5, 1, 18),
+    cyl8: new T.CylinderGeometry(0.5, 0.5, 1, 8),
+    torus: new T.TorusGeometry(1, 0.15, 10, 30),
+    sphere: new T.SphereGeometry(0.5, 12, 10)
+  };
+  threeMod.geos = g;
+  return g;
+}
+function mat3(hex, opts){
+  var k = String(hex) + (opts ? JSON.stringify(opts) : '');
+  if(threeMod.mats[k]) return threeMod.mats[k];
+  var T = T3();
+  var p = { color: hex, roughness: 0.78, metalness: 0.02 };
+  if(opts) for(var key in opts) p[key] = opts[key];
+  var m = new T.MeshStandardMaterial(p);
+  threeMod.mats[k] = m;
+  return m;
+}
+
+/* 3Dの配色（JKC/FCI 実寸 1単位=1m） */
+var COL3 = {
+  white: 0xFAFBFC, ink: 0x2B3A46, red: 0xD8443A, orange: 0xE8730C, yellow: 0xF2C230,
+  wood: 0xE8D9BE, tunnel: 0x6EC3E8, tire: 0x2F3843, ring: 0x1F8CA8, marker: 0xFF7A00,
+  ground: 0xEDF3F6
+};
+
+function addBox3(parent, color, sx, sy, sz, px, py, pz, rx, ry, rz){
+  var T = T3(), g = geoLib();
+  var m = new T.Mesh(g.box, mat3(color));
+  m.scale.set(sx, sy, sz);
+  m.position.set(px, py, pz);
+  if(rx) m.rotation.x = rx;
+  if(ry) m.rotation.y = ry;
+  if(rz) m.rotation.z = rz;
+  parent.add(m);
+  return m;
+}
+function addCyl3(parent, color, radius, height, px, py, pz, rx, ry, rz, low){
+  var T = T3(), g = geoLib();
+  var m = new T.Mesh(low ? g.cyl8 : g.cyl, mat3(color));
+  m.scale.set(radius * 2, height, radius * 2);
+  m.position.set(px, py, pz);
+  if(rx) m.rotation.x = rx;
+  if(ry) m.rotation.y = ry;
+  if(rz) m.rotation.z = rz;
+  parent.add(m);
+  return m;
+}
+
+function isSpreadHurdle(o){
+  var s = String(o.name || '');
+  return /ダブル|スプレッド|二重|spread|wバー|w字|double/i.test(s);
+}
+
+/* 障害物1個の3Dモデル（ローカル座標: x=長手方向, z=進行方向の奥行, y=上, 単位m） */
+function buildObstacle3D(o){
+  var T = T3();
+  var g = new T.Group();
+  var L = o.length || 1.2, W = o.width || 0.3;
+  switch(o.type){
+    case 'hurdle': {
+      L = clamp(o.length || 1.2, 0.9, 1.6);
+      var spread = isSpreadHurdle(o);
+      var wingH = 1.0, wingT = 0.05, wingD = spread ? 0.62 : 0.5;
+      [-1, 1].forEach(function(sd){
+        var x = sd * (L / 2 + wingT / 2);
+        addBox3(g, COL3.white, wingT, wingH, wingD, x, wingH / 2, 0);
+        addBox3(g, COL3.red, wingT + 0.01, 0.10, wingD + 0.01, x, wingH - 0.06, 0);
+        addBox3(g, COL3.ink, 0.07, 0.035, wingD + 0.16, x, 0.018, 0);
+      });
+      var bar = function(y, z){
+        var seg = L / 3;
+        [-seg, 0, seg].forEach(function(cx, idx){
+          addCyl3(g, idx === 1 ? COL3.white : COL3.red, 0.021, seg, cx, y, z, 0, 0, Math.PI / 2);
+        });
+      };
+      if(spread){ bar(0.55, 0.16); bar(0.35, -0.16); }
+      else { bar(0.60, 0); }
+      break;
+    }
+    case 'wall': {
+      L = clamp(o.length || 1.3, 1.1, 1.5);
+      addBox3(g, COL3.white, L, 0.58, 0.12, 0, 0.29, 0);
+      addBox3(g, COL3.red, L + 0.02, 0.08, 0.14, 0, 0.56, 0);
+      [-1, 1].forEach(function(sd){
+        var x = sd * (L / 2);
+        addBox3(g, COL3.white, 0.28, 1.10, 0.28, x, 0.55, 0);
+        addBox3(g, COL3.ink, 0.30, 0.05, 0.30, x, 1.10, 0);
+      });
+      break;
+    }
+    case 'longjump': {
+      L = clamp(o.length || 1.5, 0.9, 2.4); W = clamp(o.width || 1.2, 0.8, 1.6);
+      var n = 4, u = L / n;
+      for(var i = 0; i < n; i++){
+        var h = 0.15 + (0.28 - 0.15) * (i / (n - 1));
+        addBox3(g, (i % 2 === 0) ? COL3.white : COL3.wood, u * 0.96, h, W, -L / 2 + u * (i + 0.5), h / 2, 0);
+      }
+      [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(function(c){
+        var px = c[0] * L / 2, pz = c[1] * W / 2;
+        addCyl3(g, COL3.white, 0.022, 1.22, px, 0.61, pz);
+        addCyl3(g, COL3.red, 0.024, 0.14, px, 1.10, pz);
+      });
+      break;
+    }
+    case 'aframe': {
+      L = clamp(o.length || 3.7, 2.4, 4.6); W = clamp(o.width || 1.12, 0.85, 1.2);
+      var H = 1.70, half = L / 2;
+      var th = Math.atan2(H, half);
+      var rampLen = Math.hypot(half, H);
+      var drop = 1.06;
+      [-1, 1].forEach(function(sd){
+        var rotZ = -sd * th;
+        var c1 = { x: sd * (half - Math.cos(th) * drop / 2), y: Math.sin(th) * drop / 2 };
+        addBox3(g, COL3.yellow, drop, 0.06, W, c1.x, c1.y, 0, 0, 0, rotZ);
+        var mainLen = rampLen - drop;
+        var c2 = { x: sd * (half - Math.cos(th) * (drop + mainLen / 2)), y: Math.sin(th) * (drop + mainLen / 2) };
+        addBox3(g, COL3.white, mainLen, 0.06, W, c2.x, c2.y, 0, 0, 0, rotZ);
+        addBox3(g, COL3.ink, 0.06, 0.06, W + 0.04, sd * (half - 0.05), 0.03, 0);
+      });
+      addBox3(g, COL3.red, 0.16, 0.08, W, 0, H + 0.03, 0);
+      break;
+    }
+    case 'dogwalk': {
+      L = clamp(o.length || 11.2, 6, 13); W = 0.30;
+      var Hd = 1.25;
+      var cxLen = L * 0.34;
+      var dx = (L - cxLen) / 2;
+      var rampLenD = Math.hypot(dx, Hd);
+      var thd = Math.atan2(Hd, dx);
+      var dropD = 0.95;
+      addBox3(g, COL3.white, cxLen, 0.06, W, 0, Hd, 0);
+      [-1, 1].forEach(function(sd){
+        var rotZ = -sd * thd;
+        var c1 = { x: sd * (L / 2 - Math.cos(thd) * dropD / 2), y: Math.sin(thd) * dropD / 2 };
+        addBox3(g, COL3.yellow, dropD, 0.06, W, c1.x, c1.y, 0, 0, 0, rotZ);
+        var mainLen = rampLenD - dropD;
+        var c2 = { x: sd * (L / 2 - Math.cos(thd) * (dropD + mainLen / 2)), y: Math.sin(thd) * (dropD + mainLen / 2) };
+        addBox3(g, COL3.white, mainLen, 0.06, W, c2.x, c2.y, 0, 0, 0, rotZ);
+        addBox3(g, COL3.ink, 0.08, Hd, 0.08, sd * (cxLen / 2 - 0.08), Hd / 2, 0);
+        addBox3(g, COL3.ink, 0.10, 0.04, 0.5, sd * (cxLen / 2 - 0.08), 0.02, 0);
+        addBox3(g, COL3.ink, 0.07, Hd * 0.5, 0.07, sd * (cxLen / 2 + dx * 0.55), Hd * 0.25, 0);
+      });
+      break;
+    }
+    case 'seesaw': {
+      L = clamp(o.length || 3.66, 2.8, 4.4); W = 0.30;
+      var Hs = 0.60;
+      var ths = Math.asin(clamp(Hs / (L / 2), 0.01, 1));
+      addBox3(g, COL3.ink, 0.22, Hs, 0.46, 0, Hs / 2, 0);
+      addBox3(g, COL3.wood, L, 0.06, W, 0, Hs, 0, 0, 0, ths);
+      var cz = 0.9;
+      [-1, 1].forEach(function(sd){
+        var ox = sd * (L / 2 - cz / 2);
+        addBox3(g, COL3.yellow, cz, 0.065, W + 0.005, ox * Math.cos(ths), Hs + ox * Math.sin(ths), 0, 0, 0, ths);
+      });
+      break;
+    }
+    case 'tire': {
+      var R = 0.34, cyH = 0.80;
+      var tor = new T.Mesh(geoLib().torus, mat3(COL3.tire));
+      tor.scale.set(R, R, R);
+      tor.position.set(0, cyH, 0);
+      g.add(tor);
+      [-1, 1].forEach(function(sd){
+        addBox3(g, COL3.white, 0.05, 1.16, 0.05, sd * 0.72, 0.58, 0);
+        addBox3(g, COL3.ink, 0.06, 0.05, 0.56, sd * 0.72, 0.025, 0);
+        addBox3(g, COL3.white, 0.34, 0.045, 0.045, sd * 0.53, cyH, 0);
+      });
+      addBox3(g, COL3.white, 1.49, 0.05, 0.05, 0, 1.16, 0);
+      addBox3(g, COL3.red, 0.16, 0.055, 0.055, 0, 1.16, 0);
+      break;
+    }
+    case 'slalom': {
+      var cnt = clamp(o.count || 12, 2, 20), sp = o.spacing || 0.6;
+      var span = (cnt - 1) * sp;
+      for(var si = 0; si < cnt; si++){
+        var sx = -span / 2 + si * sp;
+        addCyl3(g, COL3.white, 0.02, 1.2, sx, 0.6, 0, 0, 0, 0, true);
+        addCyl3(g, COL3.red, 0.024, 0.14, sx, 0.95, 0, 0, 0, 0, true);
+        addBox3(g, COL3.ink, 0.09, 0.02, 0.09, sx, 0.01, 0);
+      }
+      break;
+    }
+    default: {
+      addBox3(g, COL3.white, 1.2, 0.6, 0.1, 0, 0.3, 0);
+    }
+  }
+  return g;
+}
+
+/* トンネル：s→e の2次ベジェ（bend）に沿ったチューブ（直径＝width） */
+function buildTunnel3D(o){
+  var T = T3();
+  var pts2 = tunnelPts(o);
+  var r = clamp((o.width || 0.6), 0.4, 0.9) / 2;
+  var ctrl = [];
+  for(var i = 0; i < pts2.length; i++){
+    if(i % 4 === 0 || i === pts2.length - 1) ctrl.push(new T.Vector3(pts2[i].x, r, -pts2[i].y));
+  }
+  if(ctrl.length < 2) ctrl.push(new T.Vector3(o.e.x, r, -o.e.y));
+  var curve = new T.CatmullRomCurve3(ctrl);
+  var geo = new T.TubeGeometry(curve, 26, r, 12, false);
+  var mesh = new T.Mesh(geo, mat3(COL3.tunnel, { roughness: 0.5 }));
+  return mesh;
+}
+
+/* リング枠線（地面高さ）と基準角マーカー（左上＝モデル座標 x=0, y=h） */
+function addRingObjects(group){
+  var w = S.ring.w, h = S.ring.h, lw = 0.09, lh = 0.012;
+  addBox3(group, COL3.ring, w + lw, lh, lw, w / 2, lh / 2, 0);
+  addBox3(group, COL3.ring, w + lw, lh, lw, w / 2, lh / 2, -h);
+  addBox3(group, COL3.ring, lw, lh, h + lw, 0, lh / 2, -h / 2);
+  addBox3(group, COL3.ring, lw, lh, h + lw, w, lh / 2, -h / 2);
+  /* 左上角（three: x=0, z=-h）のオレンジL字＋柱 */
+  var mz = -h, arm = 0.75, aw = 0.14, mh = 0.02;
+  addBox3(group, COL3.marker, arm, mh, aw, arm / 2, mh / 2, mz + aw / 2);
+  addBox3(group, COL3.marker, aw, mh, arm, aw / 2, mh / 2, mz + arm / 2);
+  addCyl3(group, COL3.marker, 0.035, 0.5, 0, 0.25 + mh, mz);
+  var cap = new (T3().Mesh)(geoLib().sphere, mat3(COL3.marker));
+  cap.scale.set(0.14, 0.14, 0.14);
+  cap.position.set(0, 0.54 + mh, mz);
+  group.add(cap);
+}
+
+/* 番号札（スプライト・3D表示のみ。USDZには入れない） */
+function makeLabelSprite(text){
+  var T = T3();
+  var cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 192;
+  var ctx = cv.getContext('2d');
+  var r = 34;
+  ctx.beginPath();
+  ctx.moveTo(r, 14); ctx.lineTo(256 - r, 14); ctx.quadraticCurveTo(256 - 14, 14, 256 - 14, 14 + r);
+  ctx.lineTo(256 - 14, 192 - 14 - r); ctx.quadraticCurveTo(256 - 14, 192 - 14, 256 - 14 - r, 192 - 14);
+  ctx.lineTo(r, 192 - 14); ctx.quadraticCurveTo(14, 192 - 14, 14, 192 - 14 - r);
+  ctx.lineTo(14, 14 + r); ctx.quadraticCurveTo(14, 14, r, 14);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
+  ctx.lineWidth = 10; ctx.strokeStyle = '#2C8AA6'; ctx.stroke();
+  ctx.fillStyle = '#0B4B5C';
+  var fs = String(text).length > 3 ? 76 : 100;
+  ctx.font = '800 ' + fs + 'px -apple-system,BlinkMacSystemFont,sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(text), 128, 100);
+  var tex = new T.CanvasTexture(cv);
+  if(T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+  var mat = new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+  var sp = new T.Sprite(mat);
+  sp.scale.set(0.85, 0.64, 1);
+  sp.renderOrder = 20;
+  return sp;
+}
+
+function addCourseLabels(group){
+  if(!S.showNumbers) return;
+  var g = numbersByObstacle();
+  for(var id in g){
+    var o = getObstacle(id);
+    if(!o) continue;
+    var base = cardOffset(o);
+    var off = (S.labelOffsets && S.labelOffsets[id]) || { dx:0, dy:0 };
+    var a = anchor(o);
+    var x = a.x + base.x + (off.dx || 0), y = a.y + base.y + (off.dy || 0);
+    var spr = makeLabelSprite(g[id].join(','));
+    spr.position.set(x, 1.15, -y);
+    group.add(spr);
+  }
+}
+
+function buildCourseObjects(forViewer){
+  var T = T3();
+  var grp = new T.Group();
+  grp.name = 'Course';
+  var ringG = new T.Group();
+  ringG.userData.kind = 'ring';
+  addRingObjects(ringG);
+  grp.add(ringG);
+  var obsG = new T.Group();
+  obsG.userData.kind = 'obstacles';
+  S.obstacles.forEach(function(o){
+    var og;
+    if(o.type === 'tunnel'){ og = buildTunnel3D(o); }
+    else {
+      og = buildObstacle3D(o);
+      og.position.set(o.x, 0, -o.y);
+      og.rotation.y = rad(o.angle || 0);
+    }
+    og.userData.obType = o.type;
+    og.userData.obId = o.id;
+    obsG.add(og);
+  });
+  grp.add(obsG);
+  if(forViewer) addCourseLabels(grp);
+  return grp;
+}
+
+function computeCourseStats(grp){
+  var T = T3();
+  var obsG = null, meshes = 0;
+  grp.traverse(function(o){
+    if(o.isMesh) meshes++;
+    if(o.userData && o.userData.kind === 'obstacles') obsG = o;
+  });
+  var maxH = 0, heights = {};
+  if(obsG){
+    obsG.children.forEach(function(ch){
+      var b = new T.Box3().setFromObject(ch);
+      if(b.max.y > maxH) maxH = b.max.y;
+      var ty = ch.userData.obType || '?';
+      heights[ty] = Math.max(heights[ty] || 0, round(b.max.y, 2));
+    });
+  }
+  for(var k in heights) heights[k] = round(heights[k], 2);
+  return { ring:{ w:S.ring.w, h:S.ring.h }, obstacles:S.obstacles.length, meshes:meshes,
+           maxHeight:round(maxH, 2), heights:heights };
+}
+
+function buildGridLines(T){
+  var w = S.ring.w, h = S.ring.h, verts = [];
+  for(var x = 1; x < w; x++){ verts.push(x, 0.004, 0, x, 0.004, -h); }
+  for(var y = 1; y < h; y++){ verts.push(0, 0.004, -y, w, 0.004, -y); }
+  var geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
+  var mat = new T.LineBasicMaterial({ color: 0xAEC3D0, transparent: true, opacity: 0.75 });
+  return new T.LineSegments(geo, mat);
+}
+
+/* ---------- 3Dビューア ---------- */
+var d3 = {
+  open:false, ready:false, renderer:null, scene:null, camera:null, canvas:null, raf:0,
+  orbit:{ target:null, radius:30, theta:-0.49, phi:0.98 },
+  pointers:new Map(), drag:null, pinch:null, lastStats:null
+};
+
+function buildViewerScene(){
+  var T = T3();
+  var scene = new T.Scene();
+  scene.background = new T.Color(0xE7EFF4);
+  var w = S.ring.w, h = S.ring.h;
+  var ground = new T.Mesh(new T.PlaneGeometry(w + 10, h + 10), mat3(COL3.ground, { roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(w / 2, -0.012, -h / 2);
+  scene.add(ground);
+  scene.add(buildGridLines(T));
+  scene.add(new T.HemisphereLight(0xffffff, 0x8FA6B5, 1.15));
+  var dir = new T.DirectionalLight(0xffffff, 2.2);
+  dir.position.set(w / 2 + 10, 22, -h / 2 + 12);
+  scene.add(dir);
+  var dir2 = new T.DirectionalLight(0xffffff, 0.7);
+  dir2.position.set(w / 2 - 14, 10, -h / 2 - 10);
+  scene.add(dir2);
+  var grp = buildCourseObjects(true);
+  scene.add(grp);
+  scene.updateMatrixWorld(true);
+  d3.scene = scene;
+  d3.lastStats = computeCourseStats(grp);
+}
+
+function initThreeViewer(){
+  var T = T3();
+  var canvas = $('d3canvas');
+  var host = $('d3Stage');
+  if(!d3.renderer){
+    d3.canvas = canvas;
+    d3.orbit.target = new T.Vector3();
+    d3.renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, preserveDrawingBuffer: true });
+    d3.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    d3.camera = new T.PerspectiveCamera(50, 1, 0.05, 600);
+    bindOrbitEvents(canvas);
+  }
+  var w = Math.max(50, host.clientWidth), h = Math.max(50, host.clientHeight);
+  d3.renderer.setSize(w, h, false);
+  d3.camera.aspect = w / h;
+  d3.camera.updateProjectionMatrix();
+  buildViewerScene();
+  d3.ready = true;
+  setCameraPreset('iso');
+  startD3Loop();
+}
+
+function resizeD3(){
+  if(!d3.open || !d3.renderer || !d3.camera) return;
+  var host = $('d3Stage');
+  var w = Math.max(50, host.clientWidth), h = Math.max(50, host.clientHeight);
+  d3.renderer.setSize(w, h, false);
+  d3.camera.aspect = w / h;
+  d3.camera.updateProjectionMatrix();
+}
+
+function applyOrbit(){
+  if(!d3.camera) return;
+  var o = d3.orbit;
+  var sp = Math.sin(o.phi), cp = Math.cos(o.phi);
+  var px = o.target.x + o.radius * sp * Math.sin(o.theta);
+  var py = o.target.y + o.radius * cp;
+  var pz = o.target.z + o.radius * sp * Math.cos(o.theta);
+  d3.camera.position.set(px, Math.max(0.1, py), pz);
+  d3.camera.lookAt(o.target);
+}
+
+function orbitFromPosTarget(P, Tgt){
+  var T = T3();
+  var d = new T.Vector3().subVectors(P, Tgt);
+  var r = Math.max(0.6, d.length());
+  var o = d3.orbit;
+  o.target.copy(Tgt);
+  o.radius = r;
+  o.phi = clamp(Math.acos(clamp(d.y / r, -1, 1)), 0.06, 1.62);
+  o.theta = Math.atan2(d.x, d.z);
+  applyOrbit();
+}
+
+function firstSeqAnchor(){
+  for(var i = 0; i < S.sequence.length; i++){
+    var o = getObstacle(S.sequence[i]);
+    if(o) return anchor(o);
+  }
+  return null;
+}
+
+function markActiveCam(name){
+  var key = (name === 'reset') ? 'iso' : name;
+  document.querySelectorAll('#d3Cams button[data-cam]').forEach(function(b){
+    b.classList.toggle('on', b.getAttribute('data-cam') === key);
+  });
+}
+
+function setCameraPreset(name){
+  var cam = d3.camera;
+  if(!cam){ return; }
+  var T = T3();
+  var w = S.ring.w, h = S.ring.h;
+  var cx = w / 2, cz = -h / 2;
+  var R = Math.hypot(w, h) / 2;
+  var vf = rad(cam.fov / 2);
+  var hf = Math.atan(Math.tan(vf) * (cam.aspect || 1));
+  var fit = R / Math.sin(Math.min(vf, hf)) * 1.06;
+  var o = d3.orbit;
+  if(name === 'top'){
+    o.target.set(cx, 0, cz); o.theta = 0; o.phi = 0.10; o.radius = fit * 1.02;
+    applyOrbit();
+  } else if(name === 'iso'){
+    o.target.set(cx, 0.4, cz); o.theta = rad(-28); o.phi = rad(56); o.radius = fit * 0.98;
+    applyOrbit();
+  } else if(name === 'dog'){
+    var a = firstSeqAnchor() || { x:cx, y:Math.min(h * 0.35, 10) };
+    var tx = clamp(a.x, 0, w), ty = clamp(a.y, 0, h);
+    var pyModel = clamp(ty - 3.4, -1.5, h);
+    var P = new T.Vector3(tx, 0.45, -pyModel);
+    var Tg = new T.Vector3(tx, 0.55, -ty);
+    orbitFromPosTarget(P, Tg);
+  } else if(name === 'handler'){
+    var P2 = new T.Vector3(cx, 1.62, 1.4);
+    var Tg2 = new T.Vector3(cx, 0.7, cz);
+    orbitFromPosTarget(P2, Tg2);
+  } else if(name === 'reset'){
+    setCameraPreset('iso'); return;
+  }
+  markActiveCam(name);
+}
+
+function panBy(dx, dy){
+  var cam = d3.camera;
+  if(!cam) return;
+  var T = T3();
+  var h = (d3.canvas && d3.canvas.clientHeight) || 600;
+  var worldPerPx = 2 * d3.orbit.radius * Math.tan(rad(cam.fov / 2)) / h;
+  var right = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+  right.y = 0;
+  if(right.lengthSq() < 1e-8) right.set(1, 0, 0);
+  right.normalize();
+  var fwd = new T.Vector3().subVectors(d3.orbit.target, cam.position);
+  fwd.y = 0;
+  if(fwd.lengthSq() < 1e-8) fwd.set(0, 0, -1);
+  fwd.normalize();
+  d3.orbit.target.addScaledVector(right, -dx * worldPerPx);
+  d3.orbit.target.addScaledVector(fwd, dy * worldPerPx);
+  applyOrbit();
+}
+
+function bindOrbitEvents(canvas){
+  canvas.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  canvas.addEventListener('pointerdown', function(ev){
+    try { if(canvas.setPointerCapture) canvas.setPointerCapture(ev.pointerId); } catch(e){}
+    d3.pointers.set(ev.pointerId, { x:ev.clientX, y:ev.clientY });
+    if(d3.pointers.size === 2){
+      var pts = Array.from(d3.pointers.values());
+      d3.pinch = {
+        dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
+        mx: (pts[0].x + pts[1].x) / 2, my: (pts[0].y + pts[1].y) / 2
+      };
+      d3.drag = null;
+    } else if(d3.pointers.size === 1){
+      d3.drag = { mode: (ev.button === 2 || ev.shiftKey) ? 'pan' : 'rotate', x:ev.clientX, y:ev.clientY };
+    }
+    ev.preventDefault();
+  }, { passive:false });
+
+  canvas.addEventListener('pointermove', function(ev){
+    if(!d3.pointers.has(ev.pointerId)) return;
+    d3.pointers.set(ev.pointerId, { x:ev.clientX, y:ev.clientY });
+    if(d3.pointers.size >= 2 && d3.pinch){
+      var pts = Array.from(d3.pointers.values()).slice(0, 2);
+      var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      var mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2;
+      d3.orbit.radius = clamp(d3.orbit.radius * (d3.pinch.dist / dist), 1.0, 400);
+      panBy(mx - d3.pinch.mx, my - d3.pinch.my);
+      d3.pinch.dist = dist; d3.pinch.mx = mx; d3.pinch.my = my;
+      applyOrbit();
+    } else if(d3.drag && d3.pointers.size === 1){
+      var dx = ev.clientX - d3.drag.x, dy = ev.clientY - d3.drag.y;
+      d3.drag.x = ev.clientX; d3.drag.y = ev.clientY;
+      if(d3.drag.mode === 'rotate'){
+        d3.orbit.theta -= dx * 0.0085;
+        d3.orbit.phi = clamp(d3.orbit.phi - dy * 0.0075, 0.06, 1.62);
+        applyOrbit();
+      } else {
+        panBy(dx, dy);
+      }
+    }
+  });
+
+  function endPointer(ev){
+    d3.pointers.delete(ev.pointerId);
+    if(d3.pointers.size < 2) d3.pinch = null;
+    if(d3.pointers.size === 0) d3.drag = null;
+    else if(d3.pointers.size === 1){
+      var rest = d3.pointers.values().next().value;
+      d3.drag = { mode:'rotate', x:rest.x, y:rest.y };
+    }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  canvas.addEventListener('wheel', function(ev){
+    ev.preventDefault();
+    d3.orbit.radius = clamp(d3.orbit.radius * Math.exp(ev.deltaY * 0.0012), 1.0, 400);
+    applyOrbit();
+  }, { passive:false });
+}
+
+function startD3Loop(){
+  cancelAnimationFrame(d3.raf);
+  function tick(){
+    if(!d3.open) return;
+    if(d3.renderer && d3.scene && d3.camera) d3.renderer.render(d3.scene, d3.camera);
+    d3.raf = requestAnimationFrame(tick);
+  }
+  d3.raf = requestAnimationFrame(tick);
+}
+
+function showD3Error(title, body, hint){
+  $('d3Loading').classList.add('hidden');
+  $('d3ErrTitle').textContent = title || '3D表示を開けませんでした';
+  $('d3ErrBody').textContent = body || '';
+  $('d3ErrHint').textContent = hint || '';
+  $('d3Err').classList.remove('hidden');
+}
+
+function open3DView(){
+  d3.open = true;
+  $('view3d').classList.remove('hidden');
+  $('d3Err').classList.add('hidden');
+  $('d3Loading').classList.remove('hidden');
+  $('d3Sub').textContent = S.ring.w + '×' + S.ring.h + 'm ・ 障害物 ' + S.obstacles.length + '個 ・ 番号 ' + S.sequence.length;
+  loadThree().then(function(){
+    if(!d3.open) return;
+    try {
+      initThreeViewer();
+      $('d3Loading').classList.add('hidden');
+    } catch(e){
+      showD3Error('3D表示を開けませんでした', (e && e.message) || 'WebGLを初期化できませんでした', '2Dの編集はそのまま使えます。端末のブラウザ（Safari等）を最新にして再度お試しください。');
+    }
+  }).catch(function(e){
+    showD3Error('3Dライブラリを読み込めませんでした', 'ネットから3D用の部品（Three.js）を取得できませんでした。', '2Dの編集はそのまま使えます。通信環境をご確認のうえ、もう一度お試しください。');
+  });
+}
+
+function close3DView(){
+  d3.open = false;
+  cancelAnimationFrame(d3.raf);
+  $('view3d').classList.add('hidden');
+}
+
+function bind3DControls(){
+  $('d3Close').addEventListener('click', close3DView);
+  $('d3Close2').addEventListener('click', close3DView);
+  $('d3Ar').addEventListener('click', function(){ openArSheet(); });
+  document.querySelectorAll('#d3Cams button[data-cam]').forEach(function(b){
+    b.addEventListener('click', function(){ setCameraPreset(b.getAttribute('data-cam')); });
+  });
+  window.addEventListener('resize', function(){ if(d3.open) resizeD3(); });
+}
+
+/* ---------- USDZ書き出し・ARシート ---------- */
+var usdzCache = { sig:'', url:null, bytes:0, name:'course.usdz', blob:null, stats:null };
+
+function courseSig(){
+  return JSON.stringify({ r:S.ring, o:S.obstacles });
+}
+function sanitizeFileName(s){
+  var out = String(s || 'course').replace(/[\\\/:*?"<>|\s]+/g, '_').slice(0, 40);
+  return out || 'course';
+}
+
+function generateUsdz(sig){
+  return loadThree().then(function(mod){
+    var T = mod.THREE;
+    var scene = new T.Scene();
+    var grp = buildCourseObjects(false);
+    grp.name = 'Root';
+    scene.add(grp);
+    scene.updateMatrixWorld(true);
+    var st = computeCourseStats(grp);
+    var exporter = new mod.USDZExporter();
+    return exporter.parse(scene, {
+      ar: { anchoring: { type:'plane' }, planeAnchoring: { alignment:'horizontal' } },
+      quickLookCompatible: true
+    }).then(function(bytes){
+      if(usdzCache.url){ try { URL.revokeObjectURL(usdzCache.url); } catch(e){} }
+      var blob = new Blob([bytes], { type:'model/vnd.usdz+zip' });
+      usdzCache = { sig: sig || courseSig(), url: URL.createObjectURL(blob), bytes: bytes.length,
+                    name: sanitizeFileName(S.title) + '.usdz', blob: blob, stats: st };
+      return usdzCache;
+    });
+  });
+}
+
+function hideArError(){ $('arErr').classList.add('hidden'); }
+function showArError(title, body){
+  $('arLoading').classList.add('hidden');
+  $('arErrTitle').textContent = title || 'USDZを作成できませんでした';
+  $('arErrBody').textContent = body || '';
+  $('arErr').classList.remove('hidden');
+  var a = $('arOpenLink');
+  a.classList.add('disabled'); a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true');
+  $('arOpenLabel').textContent = 'ARで開けません';
+  var sl = $('arSaveLink');
+  sl.classList.add('disabled'); sl.removeAttribute('href');
+  $('arFileInfo').textContent = '';
+  $('arStatus').textContent = '';
+  $('arShare').disabled = true;
+}
+function showArLoading(){
+  $('arLoading').classList.remove('hidden');
+  $('arErr').classList.add('hidden');
+  var a = $('arOpenLink');
+  a.classList.add('disabled'); a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true');
+  $('arOpenLabel').textContent = 'USDZを作成中…';
+  var sl = $('arSaveLink');
+  sl.classList.add('disabled'); sl.removeAttribute('href');
+  $('arFileInfo').textContent = '';
+  $('arStatus').textContent = '';
+  $('arShare').disabled = true;
+}
+function showArReady(c){
+  $('arLoading').classList.add('hidden');
+  hideArError();
+  var a = $('arOpenLink');
+  a.href = c.url;
+  a.setAttribute('download', c.name);
+  a.classList.remove('disabled');
+  a.removeAttribute('aria-disabled');
+  $('arOpenLabel').textContent = '📱 ARで開く（iPhone/iPad）';
+  var sl = $('arSaveLink');
+  sl.href = c.url;
+  sl.setAttribute('download', c.name);
+  sl.classList.remove('disabled');
+  $('arFileInfo').textContent = '✅ 準備完了 ・ ' + (c.bytes / 1024).toFixed(1) + 'KB ・ 高さ最大 ' + (c.stats ? c.stats.maxHeight.toFixed(2) : '-') +
+    'm ・ 基準角＝左上（オレンジのL字＋柱） ・ 1単位＝1mの実物大';
+  $('arStatus').textContent = 'ボタンをタップするとSafariがカメラを起動し、床に実物大で置けます。';
+  $('arShare').disabled = false;
+  try {
+    svgToPng(14).then(function(u){
+      var img = $('arOpenImg');
+      if(img && usdzCache.url === c.url) img.src = u;
+    }).catch(function(){});
+  } catch(e){}
+}
+
+function openArSheet(){
+  $('arSheet').classList.remove('hidden');
+  hideArError();
+  var sum = $('arSummary');
+  if(sum) sum.textContent = 'リンク ' + S.ring.w + '×' + S.ring.h + 'm ・ 障害物 ' + S.obstacles.length + '個 ・ 番号 ' + S.sequence.length +
+    ' ・ 1単位＝1mの実物大（リング枠線＋基準角の目印入り）';
+  var sig = courseSig();
+  if(usdzCache.sig === sig && usdzCache.url){
+    showArReady(usdzCache);
+  } else {
+    showArLoading();
+    generateUsdz(sig).then(function(c){
+      if(usdzCache.sig !== sig) return;
+      showArReady(c);
+    }).catch(function(e){
+      showArError('AR用のUSDZを作成できませんでした', (e && e.message) || '通信環境をご確認のうえ、もう一度お試しください。');
+    });
+  }
+}
+
+function arShare(){
+  if(!usdzCache.blob) return;
+  try {
+    var file = new File([usdzCache.blob], usdzCache.name, { type:'model/vnd.usdz+zip' });
+    if(navigator.canShare && navigator.canShare({ files:[file] })){
+      navigator.share({ files:[file], title:S.title }).catch(function(){});
+    } else {
+      toast('共有はこの端末では使えません。「.usdz を保存」をお使いください');
+    }
+  } catch(e){ toast('共有できませんでした'); }
+}
+
+function bindArSheet(){
+  var sh = $('arSheet');
+  $('arClose').addEventListener('click', function(){ sh.classList.add('hidden'); });
+  $('arClose2').addEventListener('click', function(){ sh.classList.add('hidden'); });
+  sh.addEventListener('click', function(e){ if(e.target === sh) sh.classList.add('hidden'); });
+  $('arShare').addEventListener('click', arShare);
+  $('arOpenLink').addEventListener('click', function(e){
+    if(this.classList.contains('disabled')) e.preventDefault();
+  });
+}
+
+/* テスト・デバッグ用に公開 */
+window.COURSE_3D = {
+  open: open3DView,
+  close: close3DView,
+  preset: function(n){ setCameraPreset(n); },
+  loadThree: loadThree,
+  info: function(){
+    return {
+      open: d3.open,
+      ready: d3.ready,
+      orbit: (d3.camera && d3.orbit.target) ? {
+        theta: round(d3.orbit.theta, 4), phi: round(d3.orbit.phi, 4), radius: round(d3.orbit.radius, 2),
+        target: { x: round(d3.orbit.target.x, 2), y: round(d3.orbit.target.y, 2), z: round(d3.orbit.target.z, 2) }
+      } : null,
+      camera: d3.camera ? { x: round(d3.camera.position.x, 2), y: round(d3.camera.position.y, 2), z: round(d3.camera.position.z, 2) } : null,
+      stats: d3.lastStats,
+      usdz: usdzCache.url ? { bytes: usdzCache.bytes, name: usdzCache.name, sigMatch: usdzCache.sig === courseSig(), stats: usdzCache.stats } : null
+    };
+  }
+};
+window.COURSE_SVG = {
+  parse: parseSvgToCourse,
+  apply: applySvgCourse,
+  exportSvg: function(pxPerM){ return exportSvgString(pxPerM || 40); }
+};
+window.COURSE_UNDERLAY = {
+  get: function(){ return { has: !!UNDERLAY.dataUrl, opacity: UNDERLAY.opacity }; },
+  set: function(dataUrl, opacity){
+    UNDERLAY.dataUrl = dataUrl || '';
+    if(opacity != null) UNDERLAY.opacity = clamp(num(opacity, 0.55), 0.1, 0.9);
+    persistUnderlay(); render(); syncUnderlayUI();
+  }
+};
+
+/* =======================================================
    コースをクリア（30×40m の真っさらな方眼紙へ）
    ヘッダーの「🗑️ クリア」と、メニューの「新しく作り直す」で共通
    ======================================================= */
@@ -3782,6 +5358,7 @@ function resetToBlankCourse(){
   if(dirty && !confirm('現在のコースをクリアして、30×40m の方眼紙に戻しますか？')) return false;
   S = defaultCourse();
   view.cx = null; view.cy = null; view.zoom = 1;
+  if(UNDERLAY.dataUrl){ UNDERLAY.dataUrl = ''; persistUnderlay(); syncUnderlayUI(); }
   var menu = $('menu'); if(menu) menu.classList.add('hidden');
   persistNow(); render();
   toast('30×40m の方眼紙に戻しました');
@@ -4074,6 +5651,25 @@ function bind(){
     }).catch(function(){ toast('共有できませんでした'); });
   });
 
+  /* 3D表示・AR・SVG読み込み・下絵 */
+  $('btn3D').addEventListener('click', open3DView);
+  $('btn3D2').addEventListener('click', function(){ menu.classList.add('hidden'); open3DView(); });
+  $('btnArMenu').addEventListener('click', function(){ menu.classList.add('hidden'); openArSheet(); });
+  $('btnSvg').addEventListener('click', function(){ menu.classList.add('hidden'); $('svgInput').click(); });
+  $('svgInput').addEventListener('change', function(){
+    var file = this.files && this.files[0];
+    this.value = '';
+    if(!file) return;
+    var fr = new FileReader();
+    fr.onload = function(){ applySvgCourse(fr.result, file.name); };
+    fr.onerror = function(){ toast('SVGファイルを読めませんでした'); };
+    fr.readAsText(file);
+  });
+  $('btnUnderlay').addEventListener('click', function(){ menu.classList.add('hidden'); openUnderlaySheet(); });
+  bind3DControls();
+  bindArSheet();
+  bindUnderlaySheet();
+
   window.addEventListener('resize', function(){ scheduleRender(); });
   if(window.ResizeObserver){
     new ResizeObserver(function(){ scheduleRender(); }).observe(stage);
@@ -4082,9 +5678,11 @@ function bind(){
 
 /* 起動 */
 loadCourse();
+loadUnderlay();
 buildAddButtons();
 bind();
 syncAiStatus();
+syncUnderlayUI();
 setMode('edit');
 $('ckPath').checked = S.showPath;
 render();
